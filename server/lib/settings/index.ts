@@ -1,4 +1,3 @@
-import { APPLICATION_LOGO_FILENAME } from '@server/constants/applicationLogo';
 import { MediaServerType } from '@server/constants/server';
 import { Permission } from '@server/lib/permissions';
 import { runMigrations } from '@server/lib/settings/migrator';
@@ -133,7 +132,6 @@ export interface ProxySettings {
 export interface MainSettings {
   apiKey: string;
   applicationTitle: string;
-  applicationLogo: string;
   applicationUrl: string;
   cacheImages: boolean;
   defaultPermissions: number;
@@ -194,7 +192,6 @@ interface PublicSettings {
 
 interface FullPublicSettings extends PublicSettings {
   applicationTitle: string;
-  applicationLogo: string;
   applicationUrl: string;
   hideAvailable: boolean;
   hideBlocklisted: boolean;
@@ -413,7 +410,6 @@ class Settings {
       main: {
         apiKey: '',
         applicationTitle: 'Seerr',
-        applicationLogo: '',
         applicationUrl: '',
         cacheImages: false,
         defaultPermissions: Permission.REQUEST,
@@ -718,10 +714,6 @@ class Settings {
     return {
       ...this.data.public,
       applicationTitle: this.data.main.applicationTitle,
-      applicationLogo:
-        this.data.main.applicationLogo === APPLICATION_LOGO_FILENAME
-          ? `/api/v1/settings/application-logo/${APPLICATION_LOGO_FILENAME}`
-          : '',
       applicationUrl: this.data.main.applicationUrl,
       hideAvailable: this.data.main.hideAvailable,
       hideBlocklisted: this.data.main.hideBlocklisted,
@@ -888,26 +880,11 @@ class Settings {
     return this;
   }
 
-  public save(): Promise<void> {
-    return this.queueSave();
-  }
-
-  public saveApplicationLogo(filename: string): Promise<void> {
-    return this.queueSave(filename);
-  }
-
-  private queueSave(applicationLogo?: string): Promise<void> {
+  public async save(): Promise<void> {
     const savePromise = this.saveLock.then(async () => {
       const tmp = SETTINGS_PATH + '.tmp';
-      const data =
-        applicationLogo === undefined
-          ? this.data
-          : { ...this.data, main: { ...this.data.main, applicationLogo } };
-      await fs.writeFile(tmp, JSON.stringify(data, undefined, ' '));
+      await fs.writeFile(tmp, JSON.stringify(this.data, undefined, ' '));
       await fs.rename(tmp, SETTINGS_PATH);
-      if (applicationLogo !== undefined) {
-        this.data.main.applicationLogo = applicationLogo;
-      }
     });
 
     this.saveLock = savePromise.catch(() => {

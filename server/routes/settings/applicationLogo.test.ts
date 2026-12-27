@@ -1,4 +1,5 @@
 import { APPLICATION_LOGO_MAX_BYTES } from '@server/constants/applicationLogo';
+import { Permission } from '@server/lib/permissions';
 import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import assert from 'node:assert/strict';
@@ -16,6 +17,7 @@ const svg = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>'
 );
 const endpoint = '/api/v1/settings/application-logo';
+const publicSettingsUrl = '/api/v1/settings/public';
 const filename = 'logo_full.png';
 const logoUrl = `${endpoint}/${filename}`;
 
@@ -27,10 +29,8 @@ test('validates, serves, replaces, and removes persisted PNG logos', async (t) =
   process.env.CONFIG_DIRECTORY = directory;
   t.after(() => rm(directory, { recursive: true, force: true }));
 
-  const { default: routes, serveApplicationLogo } =
-    await import('@server/routes/settings/applicationLogo');
-  const { getSettings, default: Settings } =
-    await import('@server/lib/settings');
+  const { default: routes } = await import('@server/routes');
+  const { User } = await import('@server/entity/User');
   const app = express();
   app.use(
     OpenApiValidator.middleware({
@@ -44,27 +44,34 @@ test('validates, serves, replaces, and removes persisted PNG logos', async (t) =
       },
     })
   );
-  app.get(logoUrl, serveApplicationLogo);
-  app.use(endpoint, routes);
+  app.use((req, _res, next) => {
+    const user = new User();
+    user.permissions =
+      req.get('X-API-Key') === 'admin' ? Permission.ADMIN : Permission.REQUEST;
+    req.user = user;
+    next();
+  });
+  app.use('/api/v1', routes);
 
-  assert.equal(getSettings().fullPublicSettings.applicationLogo, '');
+  const getPublicLogo = async () =>
+    (await request(app).get(publicSettingsUrl).expect(200)).body
+      .applicationLogo;
+
+  assert.equal(await getPublicLogo(), '');
   await request(app).get(logoUrl).expect(404);
 
   await request(app)
     .post(endpoint)
-    .set('X-API-Key', 'test')
+    .set('X-API-Key', 'member')
+    .attach('logo', png, 'logo.png')
+    .expect(403);
+  await request(app)
+    .post(endpoint)
+    .set('X-API-Key', 'admin')
     .attach('logo', png, 'logo.svg')
     .expect(204);
-  assert.equal(getSettings().fullPublicSettings.applicationLogo, logoUrl);
+  assert.equal(await getPublicLogo(), logoUrl);
   assert.deepEqual(await readdir(brandingDirectory), [filename]);
-  const persisted = JSON.parse(
-    await readFile(join(directory, 'settings.json'), 'utf8')
-  );
-  assert.equal(new Settings(persisted).main.applicationLogo, filename);
-  assert.equal(
-    new Settings(persisted).fullPublicSettings.applicationLogo,
-    logoUrl
-  );
   const served = await request(app)
     .get(logoUrl)
     .expect(200)
@@ -74,32 +81,34 @@ test('validates, serves, replaces, and removes persisted PNG logos', async (t) =
 
   const tooWide = Buffer.from(png);
   tooWide.writeUInt32BE(4097, 16);
+  const badChecksum = Buffer.from(png);
+  badChecksum[badChecksum.length - 1] ^= 1;
   await request(app)
     .post(endpoint)
-    .set('X-API-Key', 'test')
+    .set('X-API-Key', 'admin')
     .attach('logo', tooWide, 'wide.png')
     .expect(400);
-  for (const image of [jpeg, webp, svg, png.subarray(0, -12)]) {
+  for (const image of [jpeg, webp, svg, png.subarray(0, -12), badChecksum]) {
     await request(app)
       .post(endpoint)
-      .set('X-API-Key', 'test')
+      .set('X-API-Key', 'admin')
       .attach('logo', image, 'logo.png')
       .expect(400);
   }
   await request(app)
     .post(endpoint)
-    .set('X-API-Key', 'test')
+    .set('X-API-Key', 'admin')
     .attach('logo', Buffer.alloc(APPLICATION_LOGO_MAX_BYTES + 1), 'large.png')
     .expect(413);
-  assert.equal(getSettings().fullPublicSettings.applicationLogo, logoUrl);
+  assert.equal(await getPublicLogo(), logoUrl);
 
   const replacementPng = await readFile('public/favicon-16x16.png');
   await request(app)
     .post(endpoint)
-    .set('X-API-Key', 'test')
+    .set('X-API-Key', 'admin')
     .attach('logo', replacementPng, 'replacement.png')
     .expect(204);
-  assert.equal(getSettings().fullPublicSettings.applicationLogo, logoUrl);
+  assert.equal(await getPublicLogo(), logoUrl);
   const replaced = await request(app)
     .get(logoUrl)
     .expect(200)
@@ -111,8 +120,9 @@ test('validates, serves, replaces, and removes persisted PNG logos', async (t) =
   );
   assert.deepEqual(await readdir(brandingDirectory), [filename]);
 
-  await request(app).delete(endpoint).set('X-API-Key', 'test').expect(204);
-  assert.equal(getSettings().fullPublicSettings.applicationLogo, '');
+  await request(app).delete(endpoint).set('X-API-Key', 'member').expect(403);
+  await request(app).delete(endpoint).set('X-API-Key', 'admin').expect(204);
+  assert.equal(await getPublicLogo(), '');
   await request(app).get(logoUrl).expect(404);
   assert.deepEqual(await readdir(brandingDirectory), []);
 });

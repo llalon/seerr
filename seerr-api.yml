@@ -244,10 +244,6 @@ components:
         applicationTitle:
           type: string
           example: Seerr
-        applicationLogo:
-          type: string
-          readOnly: true
-          description: Filename of the stored application logo, or empty for defaults.
         applicationUrl:
           type: string
           example: https://os.example.com

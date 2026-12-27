@@ -3,7 +3,6 @@ import {
   APPLICATION_LOGO_MAX_BYTES,
 } from '@server/constants/applicationLogo';
 import { isValidApplicationLogo } from '@server/lib/applicationLogoImage';
-import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { appDataPath } from '@server/utils/appDataVolume';
 import type { RequestHandler } from 'express';
@@ -14,40 +13,29 @@ import path from 'path';
 const logoDirectory = path.join(appDataPath(), 'branding');
 const logoPath = path.join(logoDirectory, APPLICATION_LOGO_FILENAME);
 const temporaryLogoPath = `${logoPath}.tmp`;
+export const APPLICATION_LOGO_ROUTE = `/settings/application-logo/${APPLICATION_LOGO_FILENAME}`;
 const routes = Router();
 let logoUpdate: Promise<void> = Promise.resolve();
 
-async function removeFile(filePath: string) {
-  await fs.rm(filePath, { force: true }).catch((error) => {
-    logger.warn('Unable to remove application logo file', {
-      label: 'Settings',
-      error,
-    });
-  });
-}
-
 function updateLogo(image?: Buffer) {
   const update = logoUpdate.then(async () => {
-    const settings = getSettings();
     if (!image) {
-      if (settings.main.applicationLogo) {
-        await settings.saveApplicationLogo('');
-      }
+      await fs.rm(temporaryLogoPath, { force: true });
       await fs.rm(logoPath, { force: true });
       return;
     }
 
-    const hasLogo = settings.main.applicationLogo === APPLICATION_LOGO_FILENAME;
+    await fs.mkdir(logoDirectory, { recursive: true });
     try {
-      await fs.mkdir(logoDirectory, { recursive: true });
       await fs.writeFile(temporaryLogoPath, image);
       await fs.rename(temporaryLogoPath, logoPath);
-      if (!hasLogo) {
-        await settings.saveApplicationLogo(APPLICATION_LOGO_FILENAME);
-      }
     } catch (error) {
-      await removeFile(temporaryLogoPath);
-      if (!hasLogo) await removeFile(logoPath);
+      await fs.rm(temporaryLogoPath, { force: true }).catch((cleanupError) => {
+        logger.warn('Unable to remove temporary application logo', {
+          label: 'Settings',
+          error: cleanupError,
+        });
+      });
       throw error;
     }
   });
@@ -86,17 +74,24 @@ routes.delete('/', async (_req, res) => {
   return res.status(204).end();
 });
 
-export const serveApplicationLogo: RequestHandler = (_req, res, next) => {
-  if (getSettings().main.applicationLogo !== APPLICATION_LOGO_FILENAME) {
-    return next({ status: 404, message: 'Application logo not found.' });
-  }
+export async function getApplicationLogoUrl() {
+  const file = await fs.stat(logoPath).catch(() => undefined);
+  return file?.isFile() ? `/api/v1${APPLICATION_LOGO_ROUTE}` : '';
+}
 
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
-  return res.sendFile(APPLICATION_LOGO_FILENAME, {
-    root: logoDirectory,
-    cacheControl: false,
-  });
+export const serveApplicationLogo: RequestHandler = async (_req, res, next) => {
+  try {
+    const image = await fs.readFile(logoPath);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.type('png').send(image);
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'EISDIR') {
+      return next({ status: 404, message: 'Application logo not found.' });
+    }
+    throw error;
+  }
 };
 
 export default routes;

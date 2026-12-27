@@ -83,7 +83,7 @@ settingsRoutes.get('/main', (req, res, next) => {
 settingsRoutes.post('/main', async (req, res) => {
   const settings = getSettings();
 
-  settings.main = merge(settings.main, omit(req.body, 'applicationLogo'));
+  settings.main = merge(settings.main, req.body);
   await settings.save();
 
   return res.status(200).json(settings.main);
