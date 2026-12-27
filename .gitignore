@@ -78,6 +78,9 @@ tsconfig.tsbuildinfo
 # Config Cache Directory
 config/cache
 
+# Custom branding files directory
+config/branding/*
+
 # Docker compose
 compose.override.yaml
 

@@ -18,6 +18,12 @@ If you want to set the API key, rather than letting it be randomly generated, yo
 
 If you aren't a huge fan of the name "Seerr" and would like to display something different to your users, you can customize the application title!
 
+## Application Logo
+
+Click **Upload** and choose a PNG to apply it to the desktop and mobile sidebars. The image can be up to 2 MB and 4096 pixels on each side. A wide image such as 644 × 192 px is a good fit. Seerr displays the entire image at its original proportions.
+
+Use **Remove** to delete the uploaded logo and restore the default. Seerr stores the custom logo as `branding/logo_full.png` in its data directory.
+
 ## Application URL
 
 Set this to the externally-accessible URL of your Seerr instance.

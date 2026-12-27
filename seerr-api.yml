@@ -733,6 +733,9 @@ components:
         initialized:
           type: boolean
           example: false
+        applicationLogo:
+          type: string
+          description: Same-origin URL of the sidebar logo, or empty for defaults.
         plexClientIdentifier:
           type: string
           format: uuid
@@ -2263,6 +2266,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MainSettings'
+  /settings/application-logo:
+    post:
+      summary: Upload an application logo
+      description: Accepts PNG images up to 2 MB and 4096 pixels per side.
+      tags:
+        - settings
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - logo
+              properties:
+                logo:
+                  type: string
+                  format: binary
+      responses:
+        '204':
+          description: Logo updated
+        '400':
+          description: Invalid image
+        '413':
+          description: Upload exceeds the size limit
+    delete:
+      summary: Restore the default application logo
+      tags:
+        - settings
+      responses:
+        '204':
+          description: Default logo restored
+  /settings/application-logo/logo_full.png:
+    get:
+      summary: Get the current application logo
+      tags:
+        - settings
+      security: []
+      responses:
+        '200':
+          description: Logo image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Logo not found
   /settings/network:
     get:
       summary: Get network settings

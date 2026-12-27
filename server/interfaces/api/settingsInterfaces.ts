@@ -28,6 +28,7 @@ export interface PublicSettingsResponse {
   jellyfinForgotPasswordUrl?: string;
   initialized: boolean;
   applicationTitle: string;
+  applicationLogo: string;
   applicationUrl: string;
   hideAvailable: boolean;
   hideBlocklisted: boolean;

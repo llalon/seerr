@@ -11,6 +11,7 @@ export interface SettingsContextProps {
 const defaultSettings = {
   initialized: false,
   applicationTitle: 'Seerr',
+  applicationLogo: '',
   applicationUrl: '',
   hideAvailable: false,
   hideBlocklisted: false,

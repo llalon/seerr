@@ -243,6 +243,7 @@ CoreApp.getInitialProps = async (initialProps) => {
   let currentSettings: PublicSettingsResponse = {
     initialized: false,
     applicationTitle: '',
+    applicationLogo: '',
     applicationUrl: '',
     hideAvailable: false,
     hideBlocklisted: false,

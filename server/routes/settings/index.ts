@@ -40,6 +40,7 @@ import path from 'path';
 import semver from 'semver';
 import { URL } from 'url';
 import { z } from 'zod';
+import applicationLogoRoutes from './applicationLogo';
 import metadataRoutes from './metadata';
 import notificationRoutes from './notifications';
 import radarrRoutes from './radarr';
@@ -47,6 +48,7 @@ import sonarrRoutes from './sonarr';
 
 const settingsRoutes = Router();
 
+settingsRoutes.use('/application-logo', applicationLogoRoutes);
 settingsRoutes.use('/notifications', notificationRoutes);
 settingsRoutes.use('/radarr', radarrRoutes);
 settingsRoutes.use('/sonarr', sonarrRoutes);
