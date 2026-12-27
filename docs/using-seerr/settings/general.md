@@ -20,9 +20,9 @@ If you aren't a huge fan of the name "Seerr" and would like to display something
 
 ## Application Logo
 
-Click **Upload** and choose a PNG to apply it to the desktop and mobile sidebars. The image can be up to 2 MB and 4096 pixels on each side. A wide image such as 644 × 192 px is a good fit. Seerr displays the entire image at its original proportions.
+Use **Application Logo** for the desktop and mobile sidebars and **Stacked Logo** for sign-in, setup, and password reset screens. Click **Upload**, choose a PNG, and click **Save Changes**. Each image can be up to 2 MB and 4096 pixels on each side. A wide image such as 644 × 192 px is a good fit for the sidebar.
 
-Use **Remove** to delete the uploaded logo and restore the default. Seerr stores the custom logo as `branding/logo_full.png` in its data directory.
+Use **Remove** and **Save Changes** to restore either default logo. Seerr stores the two uploads as `branding/logo_full.png` and `branding/logo_stacked.png` in its data directory.
 
 ## Application URL
 

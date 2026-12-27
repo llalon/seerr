@@ -1,6 +1,8 @@
 import ApplicationLogo from '@app/components/Common/ApplicationLogo';
 import Button from '@app/components/Common/Button';
 import defineMessages from '@app/utils/defineMessages';
+import type { ApplicationLogoVariant } from '@server/constants/applicationLogo';
+import { APPLICATION_LOGOS } from '@server/constants/applicationLogo';
 import { useEffect, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 
@@ -10,6 +12,10 @@ export const applicationLogoMessages = defineMessages(
     label: 'Application Logo',
     help: 'PNG up to 2 MB and 4096 pixels per side. For a wide logo, try 644 × 192 px.',
     preview: 'Application logo preview',
+    stackedLabel: 'Stacked Logo',
+    stackedHelp:
+      'Shown on sign-in, setup, and password reset screens. PNG up to 2 MB and 4096 pixels per side.',
+    stackedPreview: 'Stacked logo preview',
     pending: 'Click Save Changes to apply the logo change.',
     upload: 'Upload',
     remove: 'Remove',
@@ -18,13 +24,28 @@ export const applicationLogoMessages = defineMessages(
   }
 );
 
+const fieldMessages = {
+  full: {
+    label: applicationLogoMessages.label,
+    help: applicationLogoMessages.help,
+    preview: applicationLogoMessages.preview,
+  },
+  stacked: {
+    label: applicationLogoMessages.stackedLabel,
+    help: applicationLogoMessages.stackedHelp,
+    preview: applicationLogoMessages.stackedPreview,
+  },
+};
+
 export default function ApplicationLogoField({
+  variant,
   currentLogo,
   draft,
   disabled,
   invalid,
   onChange,
 }: {
+  variant: ApplicationLogoVariant;
   currentLogo: string;
   draft: File | null | undefined;
   disabled: boolean;
@@ -32,6 +53,8 @@ export default function ApplicationLogoField({
   onChange: (draft: File | null | undefined) => void;
 }) {
   const intl = useIntl();
+  const id = APPLICATION_LOGOS[variant].setting;
+  const messages = fieldMessages[variant];
   const input = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState('');
 
@@ -49,25 +72,29 @@ export default function ApplicationLogoField({
   return (
     <div className="form-row">
       <div className="group-label sm:mt-2">
-        <span id="applicationLogoLabel">
-          {intl.formatMessage(applicationLogoMessages.label)}
-        </span>
-        <span id="applicationLogoHelp" className="label-tip">
-          {intl.formatMessage(applicationLogoMessages.help)}
+        <span id={`${id}Label`}>{intl.formatMessage(messages.label)}</span>
+        <span id={`${id}Help`} className="label-tip">
+          {intl.formatMessage(messages.help)}
         </span>
       </div>
       <div className="form-input-area space-y-2">
-        <div className="relative h-24 w-full max-w-56">
+        <div
+          className={
+            variant === 'stacked'
+              ? 'relative h-32 w-full max-w-56'
+              : 'relative h-24 w-full max-w-56'
+          }
+        >
           <ApplicationLogo
-            key={preview}
             src={preview}
-            alt={intl.formatMessage(applicationLogoMessages.preview)}
+            variant={variant}
+            alt={intl.formatMessage(messages.preview)}
           />
         </div>
         <input
           ref={input}
           type="file"
-          id="applicationLogo"
+          id={id}
           accept="image/png,.png"
           hidden
           disabled={disabled}
@@ -83,7 +110,7 @@ export default function ApplicationLogoField({
           </p>
         )}
         {invalid && (
-          <p id="applicationLogoError" role="alert" className="error">
+          <p id={`${id}Error`} role="alert" className="error">
             {intl.formatMessage(applicationLogoMessages.invalid)}
           </p>
         )}
@@ -92,7 +119,7 @@ export default function ApplicationLogoField({
             type="button"
             buttonType="primary"
             buttonSize="sm"
-            aria-describedby="applicationLogoLabel applicationLogoHelp"
+            aria-describedby={`${id}Label ${id}Help`}
             disabled={disabled}
             onClick={() => input.current?.click()}
           >
@@ -103,6 +130,7 @@ export default function ApplicationLogoField({
               type="button"
               buttonSize="sm"
               disabled={disabled}
+              aria-describedby={`${id}Label`}
               onClick={() => onChange(currentLogo ? null : undefined)}
             >
               {intl.formatMessage(applicationLogoMessages.remove)}

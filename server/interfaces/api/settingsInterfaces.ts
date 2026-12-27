@@ -29,6 +29,7 @@ export interface PublicSettingsResponse {
   initialized: boolean;
   applicationTitle: string;
   applicationLogo: string;
+  applicationLogoStacked: string;
   applicationUrl: string;
   hideAvailable: boolean;
   hideBlocklisted: boolean;

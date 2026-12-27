@@ -17,19 +17,20 @@ import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
-import { APPLICATION_LOGO_MAX_BYTES } from '@server/constants/applicationLogo';
+import {
+  APPLICATION_LOGOS,
+  APPLICATION_LOGO_VARIANTS,
+} from '@server/constants/applicationLogo';
 import type { UserSettingsGeneralResponse } from '@server/interfaces/api/userSettingsInterfaces';
 import type { MainSettings } from '@server/lib/settings';
 import type { AvailableLocale } from '@server/types/languages';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
-import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 import * as Yup from 'yup';
-import ApplicationLogoField, {
-  applicationLogoMessages,
-} from './ApplicationLogoField';
+import ApplicationLogoField from './ApplicationLogoField';
+import useApplicationLogoDrafts from './useApplicationLogoDrafts';
 
 const messages = defineMessages('components.Settings.SettingsMain', {
   general: 'General',
@@ -94,8 +95,8 @@ const SettingsMain = () => {
   const intl = useIntl();
   const { setLocale } = useLocale();
   const { currentSettings } = useSettings();
-  const [logoDraft, setLogoDraft] = useState<File | null>();
-  const [invalidLogo, setInvalidLogo] = useState(false);
+  const { drafts, changeDraft, saveDrafts, hasInvalidDraft } =
+    useApplicationLogoDrafts();
   const canEditLogo = userHasPermission(Permission.ADMIN);
   const {
     data,
@@ -197,7 +198,7 @@ const SettingsMain = () => {
           enableReinitialize
           validationSchema={MainSettingsSchema}
           onSubmit={async (values) => {
-            if (canEditLogo && invalidLogo) return;
+            if (canEditLogo && hasInvalidDraft) return;
 
             try {
               await axios.post('/api/v1/settings/main', {
@@ -230,41 +231,7 @@ const SettingsMain = () => {
                 );
               }
 
-              if (canEditLogo && logoDraft !== undefined) {
-                try {
-                  if (logoDraft) {
-                    const body = new FormData();
-                    body.append('logo', logoDraft);
-                    await axios.post('/api/v1/settings/application-logo', body);
-
-                    // Clear the saved image so a replacement at the same URL reloads.
-                    if (currentSettings.applicationLogo) {
-                      await mutate(
-                        '/api/v1/settings/public',
-                        { ...currentSettings, applicationLogo: '' },
-                        { revalidate: false }
-                      );
-                    }
-                  } else {
-                    await axios.delete('/api/v1/settings/application-logo');
-                  }
-                  setLogoDraft(undefined);
-                } catch (error) {
-                  const status = axios.isAxiosError(error)
-                    ? error.response?.status
-                    : undefined;
-                  setInvalidLogo(status === 400 || status === 413);
-                  addToast(intl.formatMessage(applicationLogoMessages.error), {
-                    appearance: 'error',
-                    autoDismiss: true,
-                  });
-                  return;
-                } finally {
-                  mutate('/api/v1/settings/public');
-                }
-              } else {
-                mutate('/api/v1/settings/public');
-              }
+              if (!(await saveDrafts(canEditLogo))) return;
 
               addToast(intl.formatMessage(messages.toastSettingsSuccess), {
                 autoDismiss: true,
@@ -344,22 +311,20 @@ const SettingsMain = () => {
                       )}
                   </div>
                 </div>
-                {canEditLogo && (
-                  <ApplicationLogoField
-                    currentLogo={currentSettings.applicationLogo}
-                    draft={logoDraft}
-                    disabled={isSubmitting}
-                    invalid={invalidLogo}
-                    onChange={(draft) => {
-                      setLogoDraft(draft);
-                      setInvalidLogo(
-                        !!draft &&
-                          (draft.size === 0 ||
-                            draft.size > APPLICATION_LOGO_MAX_BYTES)
-                      );
-                    }}
-                  />
-                )}
+                {canEditLogo &&
+                  APPLICATION_LOGO_VARIANTS.map((variant) => (
+                    <ApplicationLogoField
+                      key={variant}
+                      variant={variant}
+                      currentLogo={
+                        currentSettings[APPLICATION_LOGOS[variant].setting]
+                      }
+                      draft={drafts[variant]?.file}
+                      disabled={isSubmitting}
+                      invalid={!!drafts[variant]?.invalid}
+                      onChange={(file) => changeDraft(variant, file)}
+                    />
+                  ))}
                 <div className="form-row">
                   <label htmlFor="applicationUrl" className="text-label">
                     {intl.formatMessage(messages.applicationurl)}
@@ -719,7 +684,7 @@ const SettingsMain = () => {
                         disabled={
                           isSubmitting ||
                           !isValid ||
-                          (canEditLogo && invalidLogo)
+                          (canEditLogo && hasInvalidDraft)
                         }
                       >
                         <ArrowDownOnSquareIcon />
