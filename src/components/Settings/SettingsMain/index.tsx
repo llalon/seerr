@@ -9,6 +9,7 @@ import CopyButton from '@app/components/Settings/CopyButton';
 import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import { availableLanguages } from '@app/context/LanguageContext';
 import useLocale from '@app/hooks/useLocale';
+import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -16,15 +17,19 @@ import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
+import { APPLICATION_LOGO_MAX_BYTES } from '@server/constants/applicationLogo';
 import type { UserSettingsGeneralResponse } from '@server/interfaces/api/userSettingsInterfaces';
 import type { MainSettings } from '@server/lib/settings';
 import type { AvailableLocale } from '@server/types/languages';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
+import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 import * as Yup from 'yup';
-import ApplicationLogoField from './ApplicationLogoField';
+import ApplicationLogoField, {
+  applicationLogoMessages,
+} from './ApplicationLogoField';
 
 const messages = defineMessages('components.Settings.SettingsMain', {
   general: 'General',
@@ -88,6 +93,10 @@ const SettingsMain = () => {
   const { user: currentUser, hasPermission: userHasPermission } = useUser();
   const intl = useIntl();
   const { setLocale } = useLocale();
+  const { currentSettings } = useSettings();
+  const [logoDraft, setLogoDraft] = useState<File | null>();
+  const [invalidLogo, setInvalidLogo] = useState(false);
+  const canEditLogo = userHasPermission(Permission.ADMIN);
   const {
     data,
     error,
@@ -188,6 +197,8 @@ const SettingsMain = () => {
           enableReinitialize
           validationSchema={MainSettingsSchema}
           onSubmit={async (values) => {
+            if (canEditLogo && invalidLogo) return;
+
             try {
               await axios.post('/api/v1/settings/main', {
                 applicationTitle: values.applicationTitle,
@@ -209,7 +220,6 @@ const SettingsMain = () => {
                 youtubeUrl: values.youtubeUrl,
                 versionCheck: values?.versionCheck,
               });
-              mutate('/api/v1/settings/public');
               mutate('/api/v1/status?checkUpdateAvailable=false');
 
               if (setLocale) {
@@ -218,6 +228,42 @@ const SettingsMain = () => {
                     ? userData.locale
                     : values.locale) as AvailableLocale
                 );
+              }
+
+              if (canEditLogo && logoDraft !== undefined) {
+                try {
+                  if (logoDraft) {
+                    const body = new FormData();
+                    body.append('logo', logoDraft);
+                    await axios.post('/api/v1/settings/application-logo', body);
+
+                    // Clear the saved image so a replacement at the same URL reloads.
+                    if (currentSettings.applicationLogo) {
+                      await mutate(
+                        '/api/v1/settings/public',
+                        { ...currentSettings, applicationLogo: '' },
+                        { revalidate: false }
+                      );
+                    }
+                  } else {
+                    await axios.delete('/api/v1/settings/application-logo');
+                  }
+                  setLogoDraft(undefined);
+                } catch (error) {
+                  const status = axios.isAxiosError(error)
+                    ? error.response?.status
+                    : undefined;
+                  setInvalidLogo(status === 400 || status === 413);
+                  addToast(intl.formatMessage(applicationLogoMessages.error), {
+                    appearance: 'error',
+                    autoDismiss: true,
+                  });
+                  return;
+                } finally {
+                  mutate('/api/v1/settings/public');
+                }
+              } else {
+                mutate('/api/v1/settings/public');
               }
 
               addToast(intl.formatMessage(messages.toastSettingsSuccess), {
@@ -298,8 +344,21 @@ const SettingsMain = () => {
                       )}
                   </div>
                 </div>
-                {userHasPermission(Permission.ADMIN) && (
-                  <ApplicationLogoField />
+                {canEditLogo && (
+                  <ApplicationLogoField
+                    currentLogo={currentSettings.applicationLogo}
+                    draft={logoDraft}
+                    disabled={isSubmitting}
+                    invalid={invalidLogo}
+                    onChange={(draft) => {
+                      setLogoDraft(draft);
+                      setInvalidLogo(
+                        !!draft &&
+                          (draft.size === 0 ||
+                            draft.size > APPLICATION_LOGO_MAX_BYTES)
+                      );
+                    }}
+                  />
                 )}
                 <div className="form-row">
                   <label htmlFor="applicationUrl" className="text-label">
@@ -657,7 +716,11 @@ const SettingsMain = () => {
                       <Button
                         buttonType="primary"
                         type="submit"
-                        disabled={isSubmitting || !isValid}
+                        disabled={
+                          isSubmitting ||
+                          !isValid ||
+                          (canEditLogo && invalidLogo)
+                        }
                       >
                         <ArrowDownOnSquareIcon />
                         <span>
