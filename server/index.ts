@@ -1,5 +1,6 @@
 import csurf from '@dr.pogodin/csurf';
 import PlexAPI from '@server/api/plexapi';
+import { APPLICATION_LOGO_MAX_BYTES } from '@server/constants/applicationLogo';
 import dataSource, { getRepository } from '@server/datasource';
 import DiscoverSlider from '@server/entity/DiscoverSlider';
 import { User } from '@server/entity/User';
@@ -235,6 +236,13 @@ app
       OpenApiValidator.middleware({
         apiSpec: API_SPEC_PATH,
         validateRequests: true,
+        fileUploader: {
+          limits: {
+            fileSize: APPLICATION_LOGO_MAX_BYTES + 1,
+            files: 1,
+            fields: 0,
+          },
+        },
       })
     );
     /**

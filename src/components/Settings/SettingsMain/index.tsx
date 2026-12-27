@@ -24,6 +24,7 @@ import { Field, Form, Formik } from 'formik';
 import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 import * as Yup from 'yup';
+import ApplicationLogoField from './ApplicationLogoField';
 
 const messages = defineMessages('components.Settings.SettingsMain', {
   general: 'General',
@@ -297,6 +298,9 @@ const SettingsMain = () => {
                       )}
                   </div>
                 </div>
+                {userHasPermission(Permission.ADMIN) && (
+                  <ApplicationLogoField />
+                )}
                 <div className="form-row">
                   <label htmlFor="applicationUrl" className="text-label">
                     {intl.formatMessage(messages.applicationurl)}

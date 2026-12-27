@@ -132,6 +132,7 @@ export interface ProxySettings {
 export interface MainSettings {
   apiKey: string;
   applicationTitle: string;
+  applicationLogo: string;
   applicationUrl: string;
   cacheImages: boolean;
   defaultPermissions: number;
@@ -192,6 +193,7 @@ interface PublicSettings {
 
 interface FullPublicSettings extends PublicSettings {
   applicationTitle: string;
+  applicationLogo: string;
   applicationUrl: string;
   hideAvailable: boolean;
   hideBlocklisted: boolean;
@@ -410,6 +412,7 @@ class Settings {
       main: {
         apiKey: '',
         applicationTitle: 'Seerr',
+        applicationLogo: '',
         applicationUrl: '',
         cacheImages: false,
         defaultPermissions: Permission.REQUEST,
@@ -714,6 +717,9 @@ class Settings {
     return {
       ...this.data.public,
       applicationTitle: this.data.main.applicationTitle,
+      applicationLogo: this.data.main.applicationLogo
+        ? `/api/v1/settings/application-logo/${this.data.main.applicationLogo}`
+        : '',
       applicationUrl: this.data.main.applicationUrl,
       hideAvailable: this.data.main.hideAvailable,
       hideBlocklisted: this.data.main.hideBlocklisted,
@@ -880,11 +886,26 @@ class Settings {
     return this;
   }
 
-  public async save(): Promise<void> {
+  public save(): Promise<void> {
+    return this.queueSave();
+  }
+
+  public saveApplicationLogo(filename: string): Promise<void> {
+    return this.queueSave(filename);
+  }
+
+  private queueSave(applicationLogo?: string): Promise<void> {
     const savePromise = this.saveLock.then(async () => {
       const tmp = SETTINGS_PATH + '.tmp';
-      await fs.writeFile(tmp, JSON.stringify(this.data, undefined, ' '));
+      const data =
+        applicationLogo === undefined
+          ? this.data
+          : { ...this.data, main: { ...this.data.main, applicationLogo } };
+      await fs.writeFile(tmp, JSON.stringify(data, undefined, ' '));
       await fs.rename(tmp, SETTINGS_PATH);
+      if (applicationLogo !== undefined) {
+        this.data.main.applicationLogo = applicationLogo;
+      }
     });
 
     this.saveLock = savePromise.catch(() => {

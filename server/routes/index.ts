@@ -18,6 +18,7 @@ import { mapNetwork } from '@server/models/Tv';
 import { mapWatchProviderDetails } from '@server/models/common';
 import overrideRuleRoutes from '@server/routes/overrideRule';
 import settingsRoutes from '@server/routes/settings';
+import { serveApplicationLogo } from '@server/routes/settings/applicationLogo';
 import watchlistRoutes from '@server/routes/watchlist';
 import {
   appDataPath,
@@ -153,6 +154,7 @@ router.get(
     }
   }
 );
+router.get('/settings/application-logo/:filename', serveApplicationLogo);
 router.use('/settings', isAuthenticated(Permission.ADMIN), settingsRoutes);
 router.use('/search', isAuthenticated(), searchRoutes);
 router.use('/discover', isAuthenticated(), discoverRoutes);

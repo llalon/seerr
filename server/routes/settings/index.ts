@@ -40,6 +40,7 @@ import path from 'path';
 import semver from 'semver';
 import { URL } from 'url';
 import { z } from 'zod';
+import applicationLogoRoutes from './applicationLogo';
 import metadataRoutes from './metadata';
 import notificationRoutes from './notifications';
 import radarrRoutes from './radarr';
@@ -47,6 +48,7 @@ import sonarrRoutes from './sonarr';
 
 const settingsRoutes = Router();
 
+settingsRoutes.use('/application-logo', applicationLogoRoutes);
 settingsRoutes.use('/notifications', notificationRoutes);
 settingsRoutes.use('/radarr', radarrRoutes);
 settingsRoutes.use('/sonarr', sonarrRoutes);
@@ -81,7 +83,7 @@ settingsRoutes.get('/main', (req, res, next) => {
 settingsRoutes.post('/main', async (req, res) => {
   const settings = getSettings();
 
-  settings.main = merge(settings.main, req.body);
+  settings.main = merge(settings.main, omit(req.body, 'applicationLogo'));
   await settings.save();
 
   return res.status(200).json(settings.main);
