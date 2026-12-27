@@ -2273,6 +2273,7 @@ paths:
   /settings/application-logo:
     post:
       summary: Upload an application logo
+      description: Accepts PNG images up to 2 MB and 4096 pixels per side.
       tags:
         - settings
       requestBody:
@@ -2318,14 +2319,6 @@ paths:
           description: Logo image
           content:
             image/png:
-              schema:
-                type: string
-                format: binary
-            image/jpeg:
-              schema:
-                type: string
-                format: binary
-            image/webp:
               schema:
                 type: string
                 format: binary

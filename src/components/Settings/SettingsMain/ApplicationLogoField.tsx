@@ -15,13 +15,12 @@ import { mutate } from 'swr';
 
 const messages = defineMessages('components.Settings.ApplicationLogo', {
   label: 'Application Logo',
-  help: 'PNG, JPEG, or WebP up to 2 MB and 4096 pixels per side. For a wide logo, try 644 × 192 px.',
+  help: 'PNG up to 2 MB and 4096 pixels per side. For a wide logo, try 644 × 192 px.',
   preview: 'Application logo preview',
   upload: 'Upload',
   save: 'Save Logo',
   remove: 'Remove',
-  invalid:
-    'Choose a valid PNG, JPEG, or WebP within the size and dimensions limits.',
+  invalid: 'Choose a valid PNG within the size and dimensions limits.',
   uploaded: 'Application logo updated.',
   removed: 'Default application logo restored.',
   error: 'Could not update the application logo.',
@@ -124,18 +123,23 @@ export default function ApplicationLogoField() {
           ref={input}
           type="file"
           id="applicationLogo"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/png,.png"
           hidden
           disabled={busy}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
             if (!file) return;
-            const invalidSize =
-              file.size === 0 || file.size > APPLICATION_LOGO_MAX_BYTES;
-            setInvalid(invalidSize);
+            const isPng =
+              file.type === 'image/png' ||
+              (!file.type && /\.png$/i.test(file.name));
+            const invalidFile =
+              !isPng ||
+              file.size === 0 ||
+              file.size > APPLICATION_LOGO_MAX_BYTES;
+            setInvalid(invalidFile);
             setSelection(
-              !invalidSize
+              !invalidFile
                 ? { file, url: URL.createObjectURL(file) }
                 : undefined
             );

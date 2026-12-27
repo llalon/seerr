@@ -1,5 +1,5 @@
 import { APPLICATION_LOGO_MAX_BYTES } from '@server/constants/applicationLogo';
-import { getApplicationLogoFormat } from '@server/lib/applicationLogoImage';
+import { isValidApplicationLogo } from '@server/lib/applicationLogoImage';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { appDataPath } from '@server/utils/appDataVolume';
@@ -10,12 +10,13 @@ import fs from 'fs/promises';
 import path from 'path';
 
 const logoDirectory = path.join(appDataPath(), 'branding');
-const logoFilename = /^[a-f0-9-]{36}\.(png|jpg|webp)$/;
+const logoFilename = /^[a-f0-9-]{36}\.png$/;
+const storedLogoFilename = /^[a-f0-9-]{36}\.(png|jpg|webp|svg)$/;
 const routes = Router();
 let logoUpdate: Promise<void> = Promise.resolve();
 
 async function removeFile(filename: string) {
-  if (logoFilename.test(filename)) {
+  if (storedLogoFilename.test(filename)) {
     await fs
       .rm(path.join(logoDirectory, filename), { force: true })
       .catch((error) => {
@@ -70,16 +71,14 @@ routes.post('/', async (req, res, next) => {
       message: 'Application logo exceeds the size limit.',
     });
   }
-  const format = image && getApplicationLogoFormat(image);
-  if (!image || !format) {
+  if (!image || !isValidApplicationLogo(image)) {
     return next({
       status: 400,
-      message:
-        'Upload a valid PNG, JPEG, or WebP within the logo dimensions limit.',
+      message: 'Upload a valid PNG within the logo dimensions limit.',
     });
   }
 
-  await updateLogo({ filename: `${randomUUID()}.${format}`, image });
+  await updateLogo({ filename: `${randomUUID()}.png`, image });
   return res.status(204).end();
 });
 
