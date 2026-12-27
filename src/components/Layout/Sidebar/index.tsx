@@ -195,6 +195,7 @@ const Sidebar = ({
                       <span className="w-full px-4 text-xl text-gray-50">
                         <Link href="/" className="relative block h-24 w-64">
                           <ApplicationLogo
+                            key={currentSettings.applicationLogo}
                             src={currentSettings.applicationLogo}
                             alt={currentSettings.applicationTitle}
                           />
@@ -261,6 +262,7 @@ const Sidebar = ({
                 <span className="w-full px-4 py-2 text-2xl text-gray-50">
                   <Link href="/" className="relative block h-24">
                     <ApplicationLogo
+                      key={currentSettings.applicationLogo}
                       src={currentSettings.applicationLogo}
                       alt={currentSettings.applicationTitle}
                       eager

@@ -1,2 +1,3 @@
+export const APPLICATION_LOGO_FILENAME = 'logo_full.png';
 export const APPLICATION_LOGO_MAX_BYTES = 2 * 1024 * 1024;
 export const APPLICATION_LOGO_MAX_DIMENSION = 4096;

@@ -2302,18 +2302,12 @@ paths:
       responses:
         '204':
           description: Default logo restored
-  /settings/application-logo/{filename}:
+  /settings/application-logo/logo_full.png:
     get:
       summary: Get the current application logo
       tags:
         - settings
       security: []
-      parameters:
-        - in: path
-          name: filename
-          required: true
-          schema:
-            type: string
       responses:
         '200':
           description: Logo image

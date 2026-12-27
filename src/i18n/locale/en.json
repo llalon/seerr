@@ -649,7 +649,6 @@
   "components.Settings.ApplicationLogo.preview": "Application logo preview",
   "components.Settings.ApplicationLogo.remove": "Remove",
   "components.Settings.ApplicationLogo.removed": "Default application logo restored.",
-  "components.Settings.ApplicationLogo.save": "Save Logo",
   "components.Settings.ApplicationLogo.upload": "Upload",
   "components.Settings.ApplicationLogo.uploaded": "Application logo updated.",
   "components.Settings.Notifications.NotificationsGotify.agentenabled": "Enable Agent",

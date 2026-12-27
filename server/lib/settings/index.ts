@@ -1,3 +1,4 @@
+import { APPLICATION_LOGO_FILENAME } from '@server/constants/applicationLogo';
 import { MediaServerType } from '@server/constants/server';
 import { Permission } from '@server/lib/permissions';
 import { runMigrations } from '@server/lib/settings/migrator';
@@ -717,9 +718,10 @@ class Settings {
     return {
       ...this.data.public,
       applicationTitle: this.data.main.applicationTitle,
-      applicationLogo: this.data.main.applicationLogo
-        ? `/api/v1/settings/application-logo/${this.data.main.applicationLogo}`
-        : '',
+      applicationLogo:
+        this.data.main.applicationLogo === APPLICATION_LOGO_FILENAME
+          ? `/api/v1/settings/application-logo/${APPLICATION_LOGO_FILENAME}`
+          : '',
       applicationUrl: this.data.main.applicationUrl,
       hideAvailable: this.data.main.hideAvailable,
       hideBlocklisted: this.data.main.hideBlocklisted,

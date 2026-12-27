@@ -2,14 +2,7 @@ import { APPLICATION_LOGO_MAX_BYTES } from '@server/constants/applicationLogo';
 import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import assert from 'node:assert/strict';
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -23,6 +16,8 @@ const svg = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>'
 );
 const endpoint = '/api/v1/settings/application-logo';
+const filename = 'logo_full.png';
+const logoUrl = `${endpoint}/${filename}`;
 
 test('validates, serves, replaces, and removes persisted PNG logos', async (t) => {
   const png = await readFile('public/favicon-32x32.png');
@@ -49,36 +44,32 @@ test('validates, serves, replaces, and removes persisted PNG logos', async (t) =
       },
     })
   );
-  app.get(`${endpoint}/:filename`, serveApplicationLogo);
+  app.get(logoUrl, serveApplicationLogo);
   app.use(endpoint, routes);
 
-  const legacyFilename = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.jpg';
-  await mkdir(brandingDirectory);
-  await writeFile(join(brandingDirectory, legacyFilename), jpeg);
-  await getSettings().saveApplicationLogo(legacyFilename);
-  await request(app).get(`${endpoint}/${legacyFilename}`).expect(404);
+  assert.equal(getSettings().fullPublicSettings.applicationLogo, '');
+  await request(app).get(logoUrl).expect(404);
 
   await request(app)
     .post(endpoint)
     .set('X-API-Key', 'test')
     .attach('logo', png, 'logo.svg')
     .expect(204);
-  const firstUrl = getSettings().fullPublicSettings.applicationLogo;
-  assert.match(firstUrl, /\.png$/);
-  assert.deepEqual(await readdir(brandingDirectory), [
-    firstUrl.split('/').pop(),
-  ]);
+  assert.equal(getSettings().fullPublicSettings.applicationLogo, logoUrl);
+  assert.deepEqual(await readdir(brandingDirectory), [filename]);
   const persisted = JSON.parse(
     await readFile(join(directory, 'settings.json'), 'utf8')
   );
+  assert.equal(new Settings(persisted).main.applicationLogo, filename);
   assert.equal(
     new Settings(persisted).fullPublicSettings.applicationLogo,
-    firstUrl
+    logoUrl
   );
   const served = await request(app)
-    .get(firstUrl)
+    .get(logoUrl)
     .expect(200)
-    .expect('Content-Type', 'image/png');
+    .expect('Content-Type', 'image/png')
+    .expect('Cache-Control', 'no-store');
   assert.deepEqual(served.body, png);
 
   const tooWide = Buffer.from(png);
@@ -100,7 +91,7 @@ test('validates, serves, replaces, and removes persisted PNG logos', async (t) =
     .set('X-API-Key', 'test')
     .attach('logo', Buffer.alloc(APPLICATION_LOGO_MAX_BYTES + 1), 'large.png')
     .expect(413);
-  assert.equal(getSettings().fullPublicSettings.applicationLogo, firstUrl);
+  assert.equal(getSettings().fullPublicSettings.applicationLogo, logoUrl);
 
   const replacementPng = await readFile('public/favicon-16x16.png');
   await request(app)
@@ -108,20 +99,20 @@ test('validates, serves, replaces, and removes persisted PNG logos', async (t) =
     .set('X-API-Key', 'test')
     .attach('logo', replacementPng, 'replacement.png')
     .expect(204);
-  const replacement = getSettings().fullPublicSettings.applicationLogo;
-  assert.match(replacement, /\.png$/);
+  assert.equal(getSettings().fullPublicSettings.applicationLogo, logoUrl);
   const replaced = await request(app)
-    .get(replacement)
+    .get(logoUrl)
     .expect(200)
     .expect('Content-Type', 'image/png');
   assert.deepEqual(replaced.body, replacementPng);
-  await request(app).get(firstUrl).expect(404);
-  assert.deepEqual(await readdir(brandingDirectory), [
-    replacement.split('/').pop(),
-  ]);
+  assert.deepEqual(
+    await readFile(join(brandingDirectory, filename)),
+    replacementPng
+  );
+  assert.deepEqual(await readdir(brandingDirectory), [filename]);
 
   await request(app).delete(endpoint).set('X-API-Key', 'test').expect(204);
   assert.equal(getSettings().fullPublicSettings.applicationLogo, '');
-  await request(app).get(replacement).expect(404);
+  await request(app).get(logoUrl).expect(404);
   assert.deepEqual(await readdir(brandingDirectory), []);
 });

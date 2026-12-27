@@ -5,6 +5,7 @@ import type {
   TmdbMovieResult,
   TmdbTvResult,
 } from '@server/api/themoviedb/interfaces';
+import { APPLICATION_LOGO_FILENAME } from '@server/constants/applicationLogo';
 import { getRepository } from '@server/datasource';
 import DiscoverSlider from '@server/entity/DiscoverSlider';
 import type { StatusResponse } from '@server/interfaces/api/settingsInterfaces';
@@ -154,7 +155,10 @@ router.get(
     }
   }
 );
-router.get('/settings/application-logo/:filename', serveApplicationLogo);
+router.get(
+  `/settings/application-logo/${APPLICATION_LOGO_FILENAME}`,
+  serveApplicationLogo
+);
 router.use('/settings', isAuthenticated(Permission.ADMIN), settingsRoutes);
 router.use('/search', isAuthenticated(), searchRoutes);
 router.use('/discover', isAuthenticated(), discoverRoutes);

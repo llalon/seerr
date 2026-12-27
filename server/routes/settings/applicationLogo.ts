@@ -1,56 +1,55 @@
-import { APPLICATION_LOGO_MAX_BYTES } from '@server/constants/applicationLogo';
+import {
+  APPLICATION_LOGO_FILENAME,
+  APPLICATION_LOGO_MAX_BYTES,
+} from '@server/constants/applicationLogo';
 import { isValidApplicationLogo } from '@server/lib/applicationLogoImage';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { appDataPath } from '@server/utils/appDataVolume';
-import { randomUUID } from 'crypto';
 import type { RequestHandler } from 'express';
 import { Router } from 'express';
 import fs from 'fs/promises';
 import path from 'path';
 
 const logoDirectory = path.join(appDataPath(), 'branding');
-const logoFilename = /^[a-f0-9-]{36}\.png$/;
-const storedLogoFilename = /^[a-f0-9-]{36}\.(png|jpg|webp|svg)$/;
+const logoPath = path.join(logoDirectory, APPLICATION_LOGO_FILENAME);
+const temporaryLogoPath = `${logoPath}.tmp`;
 const routes = Router();
 let logoUpdate: Promise<void> = Promise.resolve();
 
-async function removeFile(filename: string) {
-  if (storedLogoFilename.test(filename)) {
-    await fs
-      .rm(path.join(logoDirectory, filename), { force: true })
-      .catch((error) => {
-        logger.warn('Unable to remove application logo file', {
-          label: 'Settings',
-          error,
-        });
-      });
-  }
+async function removeFile(filePath: string) {
+  await fs.rm(filePath, { force: true }).catch((error) => {
+    logger.warn('Unable to remove application logo file', {
+      label: 'Settings',
+      error,
+    });
+  });
 }
 
-function updateLogo(upload?: { filename: string; image: Buffer }) {
+function updateLogo(image?: Buffer) {
   const update = logoUpdate.then(async () => {
     const settings = getSettings();
-    const previous = settings.main.applicationLogo;
-    if (upload) {
-      await fs.mkdir(logoDirectory, { recursive: true });
+    if (!image) {
+      if (settings.main.applicationLogo) {
+        await settings.saveApplicationLogo('');
+      }
+      await fs.rm(logoPath, { force: true });
+      return;
     }
 
+    const hasLogo = settings.main.applicationLogo === APPLICATION_LOGO_FILENAME;
     try {
-      if (upload) {
-        await fs.writeFile(
-          path.join(logoDirectory, upload.filename),
-          upload.image,
-          { flag: 'wx' }
-        );
+      await fs.mkdir(logoDirectory, { recursive: true });
+      await fs.writeFile(temporaryLogoPath, image);
+      await fs.rename(temporaryLogoPath, logoPath);
+      if (!hasLogo) {
+        await settings.saveApplicationLogo(APPLICATION_LOGO_FILENAME);
       }
-      await settings.saveApplicationLogo(upload?.filename ?? '');
     } catch (error) {
-      if (upload) await removeFile(upload.filename);
+      await removeFile(temporaryLogoPath);
+      if (!hasLogo) await removeFile(logoPath);
       throw error;
     }
-
-    await removeFile(previous);
   });
   logoUpdate = update.catch(() => undefined);
   return update;
@@ -78,7 +77,7 @@ routes.post('/', async (req, res, next) => {
     });
   }
 
-  await updateLogo({ filename: `${randomUUID()}.png`, image });
+  await updateLogo(image);
   return res.status(204).end();
 });
 
@@ -87,24 +86,16 @@ routes.delete('/', async (_req, res) => {
   return res.status(204).end();
 });
 
-export const serveApplicationLogo: RequestHandler<{ filename: string }> = (
-  req,
-  res,
-  next
-) => {
-  const { filename } = req.params;
-  if (
-    !logoFilename.test(filename) ||
-    filename !== getSettings().main.applicationLogo
-  ) {
+export const serveApplicationLogo: RequestHandler = (_req, res, next) => {
+  if (getSettings().main.applicationLogo !== APPLICATION_LOGO_FILENAME) {
     return next({ status: 404, message: 'Application logo not found.' });
   }
 
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  return res.sendFile(filename, {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.sendFile(APPLICATION_LOGO_FILENAME, {
     root: logoDirectory,
-    maxAge: '1d',
-    immutable: true,
+    cacheControl: false,
   });
 };
 
