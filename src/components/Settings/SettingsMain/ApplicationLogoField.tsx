@@ -9,12 +9,12 @@ import { useIntl } from 'react-intl';
 export const applicationLogoMessages = defineMessages(
   'components.Settings.ApplicationLogo',
   {
-    label: 'Application Logo',
-    help: 'PNG up to 2 MB and 4096 pixels per side. For a wide logo, try 644 × 192 px.',
-    preview: 'Application logo preview',
+    label: 'Full Logo',
+    help: 'Shown in the desktop and mobile sidebars. Recommended aspect ratio: 3.35:1 (644 × 192 px). PNG up to 2 MB and 4096 pixels per side.',
+    preview: 'Full logo preview',
     stackedLabel: 'Stacked Logo',
     stackedHelp:
-      'Shown on sign-in, setup, and password reset screens. PNG up to 2 MB and 4096 pixels per side.',
+      'Shown on sign-in, setup, and password reset screens. Recommended aspect ratio: 1.16:1 (396 × 340 px). PNG up to 2 MB and 4096 pixels per side.',
     stackedPreview: 'Stacked logo preview',
     pending: 'Click Save Changes to apply the logo change.',
     upload: 'Upload',

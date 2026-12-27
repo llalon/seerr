@@ -20,7 +20,10 @@ If you aren't a huge fan of the name "Seerr" and would like to display something
 
 ## Application Logo
 
-Use **Application Logo** for the desktop and mobile sidebars and **Stacked Logo** for sign-in, setup, and password reset screens. Click **Upload**, choose a PNG, and click **Save Changes**. Each image can be up to 2 MB and 4096 pixels on each side. A wide image such as 644 × 192 px is a good fit for the sidebar.
+- **Full Logo** appears in the desktop and mobile sidebars. The recommended aspect ratio is 3.35:1, such as 644 × 192 px.
+- **Stacked Logo** appears on sign-in, setup, and password reset screens. The recommended aspect ratio is 1.16:1, such as 396 × 340 px.
+
+Click **Upload**, choose a PNG, and click **Save Changes**. Each image can be up to 2 MB and 4096 pixels on each side.
 
 Use **Remove** and **Save Changes** to restore either default logo. Seerr stores the two uploads as `branding/logo_full.png` and `branding/logo_stacked.png` in its data directory.
 

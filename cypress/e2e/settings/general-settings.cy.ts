@@ -46,7 +46,7 @@ describe('General Settings', () => {
     cy.get('#applicationLogoStacked').selectFile('public/favicon-16x16.png', {
       force: true,
     });
-    cy.get('img[alt="Application logo preview"]')
+    cy.get('img[alt="Full logo preview"]')
       .should('have.attr', 'src')
       .and('match', /^blob:/);
     cy.get('img[alt="Stacked logo preview"]')
