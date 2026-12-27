@@ -244,6 +244,7 @@ CoreApp.getInitialProps = async (initialProps) => {
     initialized: false,
     applicationTitle: '',
     applicationLogo: '',
+    applicationLogoStacked: '',
     applicationUrl: '',
     hideAvailable: false,
     hideBlocklisted: false,

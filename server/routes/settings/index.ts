@@ -3,6 +3,7 @@ import JellyfinAPI from '@server/api/jellyfin';
 import PlexAPI from '@server/api/plexapi';
 import PlexTvAPI from '@server/api/plextv';
 import TautulliAPI from '@server/api/tautulli';
+import { APPLICATION_LOGO_SETTINGS_PATH } from '@server/constants/applicationLogo';
 import { ApiErrorCode } from '@server/constants/error';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
@@ -48,7 +49,7 @@ import sonarrRoutes from './sonarr';
 
 const settingsRoutes = Router();
 
-settingsRoutes.use('/application-logo', applicationLogoRoutes);
+settingsRoutes.use(APPLICATION_LOGO_SETTINGS_PATH, applicationLogoRoutes);
 settingsRoutes.use('/notifications', notificationRoutes);
 settingsRoutes.use('/radarr', radarrRoutes);
 settingsRoutes.use('/sonarr', sonarrRoutes);

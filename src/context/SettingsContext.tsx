@@ -12,6 +12,7 @@ const defaultSettings = {
   initialized: false,
   applicationTitle: 'Seerr',
   applicationLogo: '',
+  applicationLogoStacked: '',
   applicationUrl: '',
   hideAvailable: false,
   hideBlocklisted: false,

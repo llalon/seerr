@@ -8,6 +8,7 @@ import type {
 import { getRepository } from '@server/datasource';
 import DiscoverSlider from '@server/entity/DiscoverSlider';
 import type { StatusResponse } from '@server/interfaces/api/settingsInterfaces';
+import { getApplicationLogoSettings } from '@server/lib/applicationLogoFiles';
 import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -18,11 +19,6 @@ import { mapNetwork } from '@server/models/Tv';
 import { mapWatchProviderDetails } from '@server/models/common';
 import overrideRuleRoutes from '@server/routes/overrideRule';
 import settingsRoutes from '@server/routes/settings';
-import {
-  APPLICATION_LOGO_ROUTE,
-  getApplicationLogoUrl,
-  serveApplicationLogo,
-} from '@server/routes/settings/applicationLogo';
 import watchlistRoutes from '@server/routes/watchlist';
 import {
   appDataPath,
@@ -119,7 +115,7 @@ router.get('/settings/public', async (req, res) => {
   const settings = getSettings().fullPublicSettings;
   return res.status(200).json({
     ...settings,
-    applicationLogo: await getApplicationLogoUrl(),
+    ...(await getApplicationLogoSettings()),
     enablePushRegistration:
       settings.enablePushRegistration &&
       (req.user?.settings?.notificationTypes.webpush ?? true),
@@ -157,7 +153,6 @@ router.get(
     }
   }
 );
-router.get(APPLICATION_LOGO_ROUTE, serveApplicationLogo);
 router.use('/settings', isAuthenticated(Permission.ADMIN), settingsRoutes);
 router.use('/search', isAuthenticated(), searchRoutes);
 router.use('/discover', isAuthenticated(), discoverRoutes);

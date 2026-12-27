@@ -2,7 +2,6 @@ import ApplicationLogo from '@app/components/Common/ApplicationLogo';
 import Badge from '@app/components/Common/Badge';
 import VersionStatus from '@app/components/Layout/VersionStatus';
 import useClickOutside from '@app/hooks/useClickOutside';
-import useSettings from '@app/hooks/useSettings';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition, TransitionChild } from '@headlessui/react';
@@ -131,7 +130,6 @@ const Sidebar = ({
   const router = useRouter();
   const intl = useIntl();
   const { hasPermission } = useUser();
-  const { currentSettings } = useSettings();
   useClickOutside(navRef, () => setClosed());
 
   useEffect(() => {
@@ -194,11 +192,7 @@ const Sidebar = ({
                     <div className="flex flex-shrink-0 items-center px-2">
                       <span className="w-full px-4 text-xl text-gray-50">
                         <Link href="/" className="relative block h-24 w-64">
-                          <ApplicationLogo
-                            key={currentSettings.applicationLogo}
-                            src={currentSettings.applicationLogo}
-                            alt={currentSettings.applicationTitle}
-                          />
+                          <ApplicationLogo />
                         </Link>
                       </span>
                     </div>
@@ -261,12 +255,7 @@ const Sidebar = ({
               <div className="flex flex-shrink-0 items-center">
                 <span className="w-full px-4 py-2 text-2xl text-gray-50">
                   <Link href="/" className="relative block h-24">
-                    <ApplicationLogo
-                      key={currentSettings.applicationLogo}
-                      src={currentSettings.applicationLogo}
-                      alt={currentSettings.applicationTitle}
-                      eager
-                    />
+                    <ApplicationLogo eager />
                   </Link>
                 </span>
               </div>
