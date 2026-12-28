@@ -1,4 +1,4 @@
-import type { MediaType } from '@server/constants/media';
+import type { MediaType, RequestBoostStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties, PaginatedResponse } from './common';
 
@@ -28,3 +28,13 @@ export type MediaRequestBody = {
   tags?: number[];
   ignoreQuota?: boolean;
 };
+
+export interface RequestBoostResponse {
+  id: number;
+  requestId: number;
+  is4k: boolean;
+  isSuperBoost: boolean;
+  status: RequestBoostStatus;
+  waitingForItem: boolean;
+  canUpgrade: boolean;
+}

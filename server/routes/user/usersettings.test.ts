@@ -6,6 +6,10 @@ import { MediaServerType } from '@server/constants/server';
 import { UserType, maskedToken } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
+import {
+  BoostPermission,
+  MAX_BOOST_PERMISSIONS,
+} from '@server/lib/boostPermissions';
 import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import { checkUser, isAuthenticated } from '@server/middleware/auth';
@@ -137,6 +141,37 @@ describe('POST /user/:id/settings/linked-accounts/jellyfin/quickconnect', () => 
 });
 
 describe('POST /user/:id/settings/permissions', () => {
+  it('saves a separate boost mask and preserves it when older clients omit it', async () => {
+    const target = await getRepository(User).findOneByOrFail({
+      email: 'demo@seerr.dev',
+    });
+    const { agent } = await loginAs('admin@seerr.dev', 'test1234');
+    const url = `/user/${target.id}/settings/permissions`;
+    const boostPermissions =
+      BoostPermission.SUPER_BOOST_4K_TV |
+      BoostPermission.AUTO_APPROVE_SUPER_BOOST_4K_TV;
+    await agent
+      .post(url)
+      .send({ permissions: Permission.REQUEST, boostPermissions })
+      .expect(200);
+    await agent
+      .post(url)
+      .send({
+        permissions: Permission.REQUEST,
+        boostPermissions: MAX_BOOST_PERMISSIONS + 1,
+      })
+      .expect(400);
+    await agent
+      .post(url)
+      .send({ permissions: Permission.REQUEST_TV })
+      .expect(200);
+    const result = await agent.get(url).expect(200);
+    assert.deepEqual(result.body, {
+      permissions: Permission.REQUEST_TV,
+      boostPermissions,
+    });
+  });
+
   it('stops a manager from removing admin from another admin', async () => {
     const { otherAdmin } = await seedManagerAndAdmin();
     const { agent } = await loginAs('demo@seerr.dev', 'test1234');

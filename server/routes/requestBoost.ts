@@ -1,0 +1,250 @@
+import { RequestBoostStatus } from '@server/constants/media';
+import { getRepository } from '@server/datasource';
+import { MediaRequest } from '@server/entity/MediaRequest';
+import { RequestBoost } from '@server/entity/RequestBoost';
+import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfaces';
+import {
+  boostDecisions,
+  boostReviewActions,
+  canBoostRequest,
+  getBoostTarget,
+} from '@server/lib/boostEligibility';
+import { hasBoostPermission } from '@server/lib/boostPermissions';
+import { Permission } from '@server/lib/permissions';
+import { isAuthenticated } from '@server/middleware/auth';
+import requestLock, {
+  mediaKey,
+  mediaLock,
+  requestKey,
+} from '@server/utils/requestLock';
+import { Router } from 'express';
+
+const routes = Router();
+const boostRelations = {
+  media: true,
+  request: true,
+} as const;
+
+function summarizeBoost(boost: RequestBoost): RequestBoostResponse {
+  return {
+    id: boost.id,
+    requestId: boost.request.id,
+    is4k: boost.is4k,
+    isSuperBoost: boost.isSuperBoost,
+    status: boost.status,
+    waitingForItem: !getBoostTarget(boost.media, boost.is4k),
+    canUpgrade: !boost.isSuperBoost,
+  };
+}
+
+routes.get('/boost', async (req, res, next) => {
+  const mediaId = Number(req.query.mediaId);
+  if (!Number.isSafeInteger(mediaId) || mediaId <= 0) {
+    return next({ status: 400, message: 'A valid media ID is required.' });
+  }
+
+  if (!req.user) {
+    return next({ status: 403, message: 'You must be signed in.' });
+  }
+
+  const boosts = await getRepository(RequestBoost).find({
+    where: { media: { id: mediaId } },
+    relations: boostRelations,
+    loadEagerRelations: false,
+  });
+  return res.json(boosts.map(summarizeBoost));
+});
+
+routes.post<
+  { requestId: string },
+  RequestBoostResponse,
+  { isSuperBoost: boolean }
+>('/:requestId/boost', async (req, res, next) => {
+  const requestId = Number(req.params.requestId);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+    return next({ status: 400, message: 'A valid request ID is required.' });
+  }
+  const user = req.user;
+  if (!user) {
+    return next({ status: 403, message: 'You must be signed in.' });
+  }
+  if (typeof req.body?.isSuperBoost !== 'boolean') {
+    return next({ status: 400, message: 'isSuperBoost must be a boolean.' });
+  }
+  const { isSuperBoost } = req.body;
+  const requests = getRepository(MediaRequest);
+  const boosts = getRepository(RequestBoost);
+
+  return requestLock.dispatch(requestKey(requestId), async () => {
+    const request = await requests.findOne({ where: { id: requestId } });
+    if (!request) {
+      return next({ status: 404, message: 'Request not found.' });
+    }
+    if (
+      !hasBoostPermission(
+        user,
+        isSuperBoost ? 'superBoost' : 'boost',
+        request.type,
+        request.is4k
+      )
+    ) {
+      return next({
+        status: 403,
+        message: 'You do not have permission to boost this request.',
+      });
+    }
+
+    return mediaLock.dispatch(
+      mediaKey(request.type, request.media.tmdbId),
+      async () => {
+        const currentRequest = await requests.findOneBy({
+          id: requestId,
+        });
+        if (!currentRequest) {
+          return next({ status: 404, message: 'Request not found.' });
+        }
+        const { media, is4k } = currentRequest;
+        if (!canBoostRequest(currentRequest, media)) {
+          return next({
+            status: 409,
+            message:
+              'Only pending or approved requests for unavailable media can be boosted.',
+          });
+        }
+
+        const autoApprove =
+          !!getBoostTarget(media, is4k) &&
+          hasBoostPermission(
+            user,
+            isSuperBoost ? 'autoApproveSuperBoost' : 'autoApproveBoost',
+            request.type,
+            is4k
+          );
+        const review = {
+          status: autoApprove
+            ? RequestBoostStatus.APPROVED
+            : RequestBoostStatus.PENDING,
+          reviewedBy: autoApprove ? user : null,
+          reviewedAt: autoApprove ? new Date() : null,
+        };
+        const findBoost = () =>
+          boosts.findOne({
+            where: { media: { id: media.id }, is4k },
+            loadEagerRelations: false,
+          });
+        const existing = await findBoost();
+        if (existing && (!isSuperBoost || existing.isSuperBoost)) {
+          return next({
+            status: 409,
+            message: 'A boost already exists for this title and quality.',
+          });
+        }
+        const boost = existing ?? new RequestBoost({ is4k });
+        Object.assign(boost, {
+          media,
+          request: currentRequest,
+          requestedBy: user,
+          isSuperBoost,
+          ...review,
+        });
+        try {
+          await boosts.save(boost);
+        } catch (error) {
+          if (!existing && (await findBoost())) {
+            return next({
+              status: 409,
+              message: 'A boost already exists for this title and quality.',
+            });
+          }
+          throw error;
+        }
+        return res.status(existing ? 200 : 201).json(summarizeBoost(boost));
+      }
+    );
+  });
+});
+
+routes.post<
+  { boostId: string; decision: string },
+  RequestBoostResponse,
+  { isSuperBoost: boolean }
+>(
+  '/boost/:boostId/:decision',
+  isAuthenticated(Permission.MANAGE_REQUESTS),
+  async (req, res, next) => {
+    const decision = boostDecisions.find(
+      (action) => action === req.params.decision
+    );
+    const boostId = Number(req.params.boostId);
+    if (!Number.isSafeInteger(boostId) || boostId <= 0) {
+      return next({ status: 400, message: 'A valid boost ID is required.' });
+    }
+    if (!decision || typeof req.body?.isSuperBoost !== 'boolean') {
+      return next({
+        status: 400,
+        message: 'A valid decision and boost type are required.',
+      });
+    }
+    const boosts = getRepository(RequestBoost);
+    const entry = await boosts.findOne({
+      where: { id: boostId },
+      relations: { media: true },
+      loadEagerRelations: false,
+    });
+    if (!entry) {
+      return next({ status: 404, message: 'Boost not found.' });
+    }
+    return mediaLock.dispatch(
+      mediaKey(entry.media.mediaType, entry.media.tmdbId),
+      async () => {
+        const boost = await boosts.findOne({
+          where: { id: boostId },
+          relations: boostRelations,
+          loadEagerRelations: false,
+        });
+        if (!boost) return next({ status: 404, message: 'Boost not found.' });
+
+        const retry = decision === 'retry';
+        const approved = decision === 'approve';
+        if (
+          boost.isSuperBoost !== req.body.isSuperBoost ||
+          !boostReviewActions[boost.status].includes(decision)
+        ) {
+          return next({
+            status: 409,
+            message:
+              'The boost changed or is no longer eligible for this action.',
+          });
+        }
+        if ((approved || retry) && !getBoostTarget(boost.media, boost.is4k)) {
+          return next({
+            status: 409,
+            message:
+              'The item must be linked in Radarr or Sonarr before applying the boost tag.',
+          });
+        }
+        if (approved && !canBoostRequest(boost.request, boost.media)) {
+          return next({
+            status: 409,
+            message: 'The original request is no longer eligible for a boost.',
+          });
+        }
+
+        boost.status =
+          approved || retry
+            ? RequestBoostStatus.APPROVED
+            : RequestBoostStatus.DECLINED;
+        if (retry) {
+          boost.updatedAt = new Date();
+        } else {
+          boost.reviewedBy = req.user ?? null;
+          boost.reviewedAt = new Date();
+        }
+        await boosts.save(boost);
+        return res.json(summarizeBoost(boost));
+      }
+    );
+  }
+);
+
+export default routes;

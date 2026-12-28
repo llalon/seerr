@@ -28,6 +28,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.RequestList', {
   requests: 'Requests',
   showallrequests: 'Show All Requests',
+  pendingBoosts: 'Pending boosts',
   sortAdded: 'Most Recent',
   sortModified: 'Last Modified',
   sortDirection: 'Toggle Sort Direction',
@@ -38,6 +39,7 @@ const messages = defineMessages('components.RequestList', {
 enum Filter {
   ALL = 'all',
   PENDING = 'pending',
+  PENDING_BOOSTS = 'pendingboosts',
   APPROVED = 'approved',
   PROCESSING = 'processing',
   AVAILABLE = 'available',
@@ -220,6 +222,9 @@ const RequestList = () => {
               </option>
               <option value="pending">
                 {intl.formatMessage(globalMessages.pending)}
+              </option>
+              <option value="pendingboosts">
+                {intl.formatMessage(messages.pendingBoosts)}
               </option>
               <option value="approved">
                 {intl.formatMessage(globalMessages.approved)}

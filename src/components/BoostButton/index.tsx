@@ -1,108 +1,230 @@
+import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
+import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
+import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { BoltIcon, RocketLaunchIcon } from '@heroicons/react/24/solid';
-import {
-  MediaRequestStatus,
-  MediaStatus,
-  MediaType,
-} from '@server/constants/media';
+import { RequestBoostStatus } from '@server/constants/media';
 import type Media from '@server/entity/Media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
+import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfaces';
+import {
+  boostReviewActions,
+  canBoostRequest,
+} from '@server/lib/boostEligibility';
+import { hasBoostPermission } from '@server/lib/boostPermissions';
+import axios from 'axios';
+import { useState } from 'react';
 import { useIntl } from 'react-intl';
+import useSWR from 'swr';
 import { twMerge } from 'tailwind-merge';
 
 const messages = defineMessages('components.BoostButton', {
   boost: 'Boost',
   superBoost: 'Super Boost',
+  edition4k: '{name} (4K)',
+  boostStatus: '{name} · {status}',
+  waitingForItem: 'Waiting for item',
+  applied: 'Applied',
+  updateError: 'Could not update this boost. Refresh and try again.',
+  approveBoost: 'Approve boost',
+  declineBoost: 'Decline boost',
+  retryBoost: 'Retry boost',
 });
 
+const boostButtons = [
+  {
+    isSuperBoost: false,
+    permission: 'boost',
+    buttonType: 'warning',
+    Icon: BoltIcon,
+  },
+  {
+    isSuperBoost: true,
+    permission: 'superBoost',
+    buttonType: 'success',
+    Icon: RocketLaunchIcon,
+  },
+] as const;
+
+const reviewButtons = {
+  approve: { label: messages.approveBoost, buttonType: 'success' },
+  decline: { label: messages.declineBoost, buttonType: 'danger' },
+  retry: { label: messages.retryBoost, buttonType: 'primary' },
+} as const;
+
+const statusMessages = {
+  [RequestBoostStatus.PENDING]: globalMessages.pending,
+  [RequestBoostStatus.APPROVED]: globalMessages.approved,
+  [RequestBoostStatus.DECLINED]: globalMessages.declined,
+  [RequestBoostStatus.APPLIED]: messages.applied,
+  [RequestBoostStatus.FAILED]: globalMessages.failed,
+};
+
 interface BoostButtonProps {
-  requests?: Pick<MediaRequest, 'is4k' | 'requestedBy' | 'status' | 'type'>[];
-  media?: Pick<Media, 'status' | 'status4k'>;
+  requests?: Pick<MediaRequest, 'id' | 'is4k' | 'status' | 'type'>[];
+  media?: Pick<Media, 'id' | 'status' | 'status4k'>;
   buttonSize?: 'sm' | 'md';
   className?: string;
   compact?: boolean;
+  onReview?: () => void;
 }
 
 const BoostButton = ({
-  requests,
+  requests = [],
   media,
   buttonSize,
   className,
   compact = false,
+  onReview,
 }: BoostButtonProps) => {
   const intl = useIntl();
   const { user, hasPermission } = useUser();
+  const { addToast } = useToasts();
+  const [updating, setUpdating] = useState(false);
+  const canReview = !!onReview && hasPermission(Permission.MANAGE_REQUESTS);
+  const { data: boosts, mutate } = useSWR<RequestBoostResponse[]>(
+    user && media && requests.length > 0
+      ? `/api/v1/request/boost?mediaId=${media.id}`
+      : null
+  );
 
-  if (!user || !media) {
+  if (!user || !media || !boosts) {
     return null;
   }
 
-  const canBoost = requests?.some((request) => {
-    if (
-      request.requestedBy?.id !== user.id ||
-      (request.status !== MediaRequestStatus.PENDING &&
-        request.status !== MediaRequestStatus.APPROVED)
-    ) {
-      return false;
+  const update = async (url: string, isSuperBoost: boolean, review = false) => {
+    setUpdating(true);
+    try {
+      const { data: boost } = await axios.post<RequestBoostResponse>(url, {
+        isSuperBoost,
+      });
+      await mutate(
+        (current = []) => [
+          ...current.filter((entry) => entry.id !== boost.id),
+          boost,
+        ],
+        { revalidate: false }
+      );
+      if (review) onReview?.();
+    } catch {
+      addToast(intl.formatMessage(messages.updateError), {
+        appearance: 'error',
+      });
+      await mutate();
+    } finally {
+      setUpdating(false);
     }
-
-    const mediaStatus = request.is4k ? media.status4k : media.status;
-    if (
-      mediaStatus === MediaStatus.AVAILABLE ||
-      mediaStatus === MediaStatus.BLOCKLISTED
-    ) {
-      return false;
-    }
-
-    const requestPermission = request.is4k
-      ? Permission.REQUEST_4K
-      : Permission.REQUEST;
-    const typePermission =
-      request.type === MediaType.MOVIE
-        ? request.is4k
-          ? Permission.REQUEST_4K_MOVIE
-          : Permission.REQUEST_MOVIE
-        : request.is4k
-          ? Permission.REQUEST_4K_TV
-          : Permission.REQUEST_TV;
-
-    return hasPermission([requestPermission, typePermission], { type: 'or' });
-  });
-
-  if (!canBoost) {
-    return null;
-  }
+  };
 
   const labelClassName = compact ? 'sr-only sm:not-sr-only' : undefined;
 
-  return (
-    <div className={twMerge('flex gap-2', className)}>
-      <Button
-        type="button"
-        buttonType="warning"
-        buttonSize={buttonSize}
-        className="grow"
+  const controls = [false, true].map((is4k) => {
+    const editionRequests = requests.filter((entry) => entry.is4k === is4k);
+    if (editionRequests.length === 0) return null;
+
+    const boost = boosts.find((entry) => entry.is4k === is4k);
+    const request = editionRequests.find((entry) =>
+      canBoostRequest(entry, media)
+    );
+    const submitOptions = request
+      ? boostButtons.filter(
+          ({ isSuperBoost, permission }) =>
+            (!boost || (isSuperBoost && boost.canUpgrade)) &&
+            hasBoostPermission(user, permission, request.type, is4k)
+        )
+      : [];
+    const reviewActions =
+      canReview &&
+      boost &&
+      editionRequests.some((entry) => entry.id === boost.requestId)
+        ? boostReviewActions[boost.status].filter(
+            (action) => action !== 'retry' || !boost.waitingForItem
+          )
+        : [];
+    if (!boost && submitOptions.length === 0) return null;
+
+    const label = (isSuperBoost: boolean) => {
+      const name = intl.formatMessage(
+        isSuperBoost ? messages.superBoost : messages.boost
+      );
+      return is4k ? intl.formatMessage(messages.edition4k, { name }) : name;
+    };
+    const status =
+      boost &&
+      ((boost.status === RequestBoostStatus.PENDING ||
+        boost.status === RequestBoostStatus.APPROVED) &&
+      boost.waitingForItem
+        ? messages.waitingForItem
+        : statusMessages[boost.status]);
+
+    return (
+      <div
+        className="flex min-w-0 grow flex-wrap items-center gap-2"
+        key={String(is4k)}
       >
-        <BoltIcon aria-hidden="true" />
-        <span className={labelClassName}>
-          {intl.formatMessage(messages.boost)}
-        </span>
-      </Button>
-      <Button
-        type="button"
-        buttonType="success"
-        buttonSize={buttonSize}
-        className="grow"
-      >
-        <RocketLaunchIcon aria-hidden="true" />
-        <span className={labelClassName}>
-          {intl.formatMessage(messages.superBoost)}
-        </span>
-      </Button>
-    </div>
-  );
+        {boost && status && (
+          <Badge className="max-w-full !whitespace-normal">
+            {intl.formatMessage(messages.boostStatus, {
+              name: label(boost.isSuperBoost),
+              status: intl.formatMessage(status),
+            })}
+          </Badge>
+        )}
+        {request && submitOptions.length > 0 && (
+          <div className="flex grow gap-2">
+            {submitOptions.map(
+              ({ isSuperBoost, buttonType, Icon, permission }) => (
+                <Button
+                  key={permission}
+                  type="button"
+                  buttonType={buttonType}
+                  buttonSize={buttonSize}
+                  className="grow"
+                  disabled={updating}
+                  onClick={() =>
+                    update(`/api/v1/request/${request.id}/boost`, isSuperBoost)
+                  }
+                >
+                  <Icon aria-hidden="true" />
+                  <span className={labelClassName}>{label(isSuperBoost)}</span>
+                </Button>
+              )
+            )}
+          </div>
+        )}
+        {boost && reviewActions.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {reviewActions.map((action) => (
+              <Button
+                key={action}
+                type="button"
+                buttonType={reviewButtons[action].buttonType}
+                buttonSize="sm"
+                disabled={
+                  updating || (action === 'approve' && boost.waitingForItem)
+                }
+                onClick={() =>
+                  update(
+                    `/api/v1/request/boost/${boost.id}/${action}`,
+                    boost.isSuperBoost,
+                    true
+                  )
+                }
+              >
+                {intl.formatMessage(reviewButtons[action].label)}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  });
+
+  return controls.some(Boolean) ? (
+    <div className={twMerge('flex flex-wrap gap-2', className)}>{controls}</div>
+  ) : null;
 };
 
 export default BoostButton;

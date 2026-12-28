@@ -16,6 +16,7 @@ import type {
   SettingsAboutResponse,
 } from '@server/interfaces/api/settingsInterfaces';
 import { scheduleJob, scheduledJobs } from '@server/job/schedule';
+import { isBoostPermissions } from '@server/lib/boostPermissions';
 import type { AvailableCacheIds } from '@server/lib/cache';
 import cacheManager from '@server/lib/cache';
 import ImageProxy from '@server/lib/imageproxy';
@@ -81,8 +82,15 @@ settingsRoutes.get('/main', (req, res, next) => {
   res.status(200).json(filteredMainSettings(req.user, settings.main));
 });
 
-settingsRoutes.post('/main', async (req, res) => {
+settingsRoutes.post('/main', async (req, res, next) => {
   const settings = getSettings();
+  const { defaultBoostPermissions } = req.body;
+  if (
+    defaultBoostPermissions !== undefined &&
+    !isBoostPermissions(defaultBoostPermissions)
+  ) {
+    return next({ status: 400, message: 'Invalid default boost permissions.' });
+  }
 
   settings.main = merge(settings.main, req.body);
   await settings.save();

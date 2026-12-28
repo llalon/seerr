@@ -172,6 +172,18 @@ class SonarrAPI extends ServarrBase<{
     }
   }
 
+  public async addSeriesTag(
+    id: number,
+    tvdbId: number | null | undefined,
+    label: string
+  ): Promise<void> {
+    const series = await this.getSeriesById(id);
+    if (tvdbId != null && tvdbId > 0 && series.tvdbId !== tvdbId) {
+      throw new Error('The linked Sonarr series does not match the request.');
+    }
+    await this.appendTag('series', id, series.tags, label);
+  }
+
   public async getSeriesByTitle(title: string): Promise<SonarrSeries[]> {
     try {
       const response = await this.axios.get<SonarrSeries[]>('/series/lookup', {

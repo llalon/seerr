@@ -17,6 +17,7 @@ import { IssueCommentSubscriber } from '@server/subscriber/IssueCommentSubscribe
 import { IssueSubscriber } from '@server/subscriber/IssueSubscriber';
 import { MediaRequestSubscriber } from '@server/subscriber/MediaRequestSubscriber';
 import { MediaSubscriber } from '@server/subscriber/MediaSubscriber';
+import { RequestBoostSubscriber } from '@server/subscriber/RequestBoostSubscriber';
 import { isPgsql } from '@server/utils/dbType';
 import fs from 'fs';
 import type { TlsOptions } from 'tls';
@@ -48,6 +49,7 @@ const subscribers = [
   IssueSubscriber,
   MediaRequestSubscriber,
   MediaSubscriber,
+  RequestBoostSubscriber,
 ];
 
 function boolFromEnv(envVar: string, defaultVal = false) {

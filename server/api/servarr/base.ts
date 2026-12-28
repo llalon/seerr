@@ -208,6 +208,43 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
     }
   };
 
+  public async getOrCreateTag(
+    label: string,
+    findTag = (tags: Tag[]) => tags.find((tag) => tag.label === label)
+  ): Promise<Tag> {
+    const tag = findTag(await this.getTags());
+    if (tag) return tag;
+
+    try {
+      return await this.createTag({ label });
+    } catch (error) {
+      const created = findTag(await this.getTags().catch(() => []));
+      if (created) return created;
+      throw error;
+    }
+  }
+
+  protected async appendTag(
+    resource: 'movie' | 'series',
+    id: number,
+    existingTags: number[],
+    label: string
+  ): Promise<void> {
+    const tag = await this.getOrCreateTag(label);
+    if (!tag.id) {
+      throw new Error(`${this.apiName} did not return an ID for the tag.`);
+    }
+    if (existingTags.includes(tag.id)) return;
+
+    const { data } = await this.axios.put<{ id: number; tags: number[] }[]>(
+      `/${resource}/editor`,
+      { [`${resource}Ids`]: [id], tags: [tag.id], applyTags: 'add' }
+    );
+    if (!data.some((entry) => entry.id === id && entry.tags.includes(tag.id))) {
+      throw new Error(`${this.apiName} did not confirm the ${resource} tag.`);
+    }
+  }
+
   public renameTag = async ({
     id,
     label,

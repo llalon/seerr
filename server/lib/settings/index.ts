@@ -135,6 +135,7 @@ export interface MainSettings {
   applicationUrl: string;
   cacheImages: boolean;
   defaultPermissions: number;
+  defaultBoostPermissions: number;
   defaultQuotas: {
     movie: Quota;
     tv: Quota;
@@ -413,6 +414,7 @@ class Settings {
         applicationUrl: '',
         cacheImages: false,
         defaultPermissions: Permission.REQUEST,
+        defaultBoostPermissions: 0,
         defaultQuotas: {
           movie: {},
           tv: {},

@@ -694,6 +694,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
             requests={[requestData]}
             media={requestData.media}
             className="w-full"
+            onReview={revalidateList}
           />
           {requestData.status === MediaRequestStatus.FAILED &&
             hasPermission(Permission.MANAGE_REQUESTS) && (

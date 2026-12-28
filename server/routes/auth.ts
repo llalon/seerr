@@ -206,6 +206,7 @@ authRoutes.post('/plex', async (req, res, next) => {
             plexId: account.id,
             plexToken: account.authToken,
             permissions: settings.main.defaultPermissions,
+            boostPermissions: settings.main.defaultBoostPermissions,
             avatar: account.thumb,
             userType: UserType.PLEX,
           });
@@ -503,6 +504,7 @@ authRoutes.post('/jellyfin', async (req, res, next) => {
         jellyfinUserId: account.User.Id,
         jellyfinDeviceId: deviceId,
         permissions: settings.main.defaultPermissions,
+        boostPermissions: settings.main.defaultBoostPermissions,
         userType:
           settings.main.mediaServerType === MediaServerType.JELLYFIN
             ? UserType.JELLYFIN
@@ -807,6 +809,7 @@ authRoutes.post(
           jellyfinUserId: account.User.Id,
           jellyfinDeviceId: deviceId,
           permissions: settings.main.defaultPermissions,
+          boostPermissions: settings.main.defaultBoostPermissions,
           userType: UserType.JELLYFIN,
         });
         user.avatar = getUserAvatarUrl(user);

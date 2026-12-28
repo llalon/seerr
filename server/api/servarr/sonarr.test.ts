@@ -18,6 +18,33 @@ function getAxios(sonarr: SonarrAPI): AxiosInstance {
   return (sonarr as unknown as { axios: AxiosInstance }).axios;
 }
 
+it('adds a Super Boost tag through the Sonarr editor and requires confirmation', async (t) => {
+  const sonarr = buildSonarr();
+  t.mock.method(sonarr, 'getSeriesById', async () => ({
+    id: 7,
+    tvdbId: 1234,
+    tags: [2],
+  }));
+  t.mock.method(sonarr, 'getTags', async () => [
+    { id: 9, label: 'super-boosted' },
+  ]);
+  const put = t.mock.method(getAxios(sonarr), 'put', async () => ({
+    data: [{ id: 7, tags: [2, 9] }],
+  }));
+
+  await sonarr.addSeriesTag(7, 1234, 'super-boosted');
+  assert.deepEqual(put.mock.calls[0].arguments, [
+    '/series/editor',
+    { seriesIds: [7], tags: [9], applyTags: 'add' },
+  ]);
+
+  put.mock.mockImplementationOnce(async () => ({ data: [] }));
+  await assert.rejects(
+    () => sonarr.addSeriesTag(7, 1234, 'super-boosted'),
+    /did not confirm/
+  );
+});
+
 describe('SonarrAPI removeSeries', () => {
   afterEach(() => mock.restoreAll());
 

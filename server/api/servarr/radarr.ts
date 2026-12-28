@@ -134,6 +134,18 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
     return response.data[0];
   }
 
+  public async addMovieTag(
+    id: number,
+    tmdbId: number,
+    label: string
+  ): Promise<void> {
+    const movie = await this.getMovie({ id });
+    if (movie.tmdbId !== tmdbId) {
+      throw new Error('The linked Radarr movie does not match the request.');
+    }
+    await this.appendTag('movie', id, movie.tags, label);
+  }
+
   public addMovie = async (
     options: RadarrMovieOptions
   ): Promise<RadarrMovie> => {

@@ -17,6 +17,7 @@ import type {
   UserResultsResponse,
   UserWatchDataResponse,
 } from '@server/interfaces/api/userInterfaces';
+import { isBoostPermissions } from '@server/lib/boostPermissions';
 import { Permission, hasPermission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -209,6 +210,7 @@ router.post(
         username: body.username,
         password: body.password,
         permissions: settings.main.defaultPermissions,
+        boostPermissions: settings.main.defaultBoostPermissions,
         plexToken: '',
         userType: UserType.LOCAL,
       });
@@ -524,10 +526,18 @@ export const canModifyUser = (user: User, requester?: User): boolean =>
 router.put<
   Record<string, never>,
   Partial<User>[],
-  { ids: string[]; permissions: number }
+  { ids: string[]; permissions: number; boostPermissions?: number }
 >('/', isAuthenticated(Permission.MANAGE_USERS), async (req, res, next) => {
   try {
     const isOwner = req.user?.id === 1;
+    const { boostPermissions } = req.body;
+
+    if (
+      boostPermissions !== undefined &&
+      !isBoostPermissions(boostPermissions)
+    ) {
+      return next({ status: 400, message: 'Invalid boost permissions.' });
+    }
 
     if (!canMakePermissionsChange(req.body.permissions, req.user)) {
       return next({
@@ -554,6 +564,7 @@ router.put<
         return userRepository.save(<User>{
           ...user,
           ...{ permissions: req.body.permissions },
+          boostPermissions: boostPermissions ?? user.boostPermissions,
         });
       })
     );
@@ -730,6 +741,7 @@ router.post(
                 plexUsername: account.username,
                 email: account.email,
                 permissions: settings.main.defaultPermissions,
+                boostPermissions: settings.main.defaultBoostPermissions,
                 plexId: parseInt(account.id),
                 plexToken: '',
                 avatar: account.thumb,
@@ -811,6 +823,7 @@ router.post(
             ).toString('base64'),
             email: jellyfinUser?.Name,
             permissions: settings.main.defaultPermissions,
+            boostPermissions: settings.main.defaultBoostPermissions,
             avatar: `/avatarproxy/${jellyfinUser?.Id}`,
             userType:
               settings.main.mediaServerType === MediaServerType.JELLYFIN

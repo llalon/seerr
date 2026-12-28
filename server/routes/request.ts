@@ -10,6 +10,7 @@ import {
   MediaRequestStatus,
   MediaStatus,
   MediaType,
+  RequestBoostStatus,
 } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
@@ -21,6 +22,7 @@ import {
   QuotaRestrictedError,
   RequestPermissionError,
 } from '@server/entity/MediaRequest';
+import { RequestBoost } from '@server/entity/RequestBoost';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
 import type {
@@ -44,8 +46,11 @@ import requestLock, {
   userKey,
 } from '@server/utils/requestLock';
 import { Router } from 'express';
+import requestBoostRoutes from './requestBoost';
 
 const requestRoutes = Router();
+
+requestRoutes.use(requestBoostRoutes);
 
 requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
   '/',
@@ -151,13 +156,21 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         .leftJoinAndSelect('request.requestedBy', 'requestedBy')
         .where('request.status IN (:...requestStatus)', {
           requestStatus: statusFilter,
-        })
-        .andWhere(
-          '((request.is4k = false AND media.status IN (:...mediaStatus)) OR (request.is4k = true AND media.status4k IN (:...mediaStatus)))',
-          {
-            mediaStatus: mediaStatusFilter,
-          }
+        });
+
+      if (req.query.filter === 'pendingboosts') {
+        query = query.innerJoin(
+          RequestBoost,
+          'boost',
+          'boost.request = request.id AND boost.status = :boostStatus',
+          { boostStatus: RequestBoostStatus.PENDING }
         );
+      } else {
+        query = query.andWhere(
+          '((request.is4k = false AND media.status IN (:...mediaStatus)) OR (request.is4k = true AND media.status4k IN (:...mediaStatus)))',
+          { mediaStatus: mediaStatusFilter }
+        );
+      }
 
       if (
         !req.user?.hasPermission(

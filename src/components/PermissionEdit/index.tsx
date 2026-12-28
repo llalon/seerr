@@ -5,6 +5,8 @@ import type { User } from '@app/hooks/useUser';
 import { Permission } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { MediaServerType, ServerType } from '@server/constants/server';
+import { boostPermissionGroups } from '@server/lib/boostPermissions';
+import { hasPermission } from '@server/lib/permissions';
 import { useIntl } from 'react-intl';
 
 export const messages = defineMessages('components.PermissionEdit', {
@@ -85,20 +87,39 @@ export const messages = defineMessages('components.PermissionEdit', {
   viewblocklistedItems: 'View blocklisted media.',
   viewblocklistedItemsDescription:
     'Grant permission to view blocklisted media.',
+  boost: 'Boost',
+  boostDescription:
+    'Grant permission to boost requests for {quality, select, standard {non-4K} other {4K}} {media, select, movies {movies} series {series} other {media}}.',
+  superBoost: 'Super Boost',
+  superBoostDescription:
+    'Grant permission to Super Boost requests for {quality, select, standard {non-4K} other {4K}} {media, select, movies {movies} series {series} other {media}}.',
+  autoApproveBoost: 'Auto-Approve Boost',
+  autoApproveBoostDescription:
+    'Grant automatic approval for boost requests for {quality, select, standard {non-4K} other {4K}} {media, select, movies {movies} series {series} other {media}}.',
+  autoApproveSuperBoost: 'Auto-Approve Super Boost',
+  autoApproveSuperBoostDescription:
+    'Grant automatic approval for Super Boost requests for {quality, select, standard {non-4K} other {4K}} {media, select, movies {movies} series {series} other {media}}.',
+  boost4k: '{name} (4K)',
+  boostMovies: '{name} Movies',
+  boostSeries: '{name} Series',
 });
 
 interface PermissionEditProps {
   actingUser?: User;
   currentUser?: User;
   currentPermission: number;
+  boostPermissions: number;
   onUpdate: (newPermissions: number) => void;
+  onUpdateBoost: (newPermissions: number) => void;
 }
 
 export const PermissionEdit = ({
   actingUser,
   currentUser,
   currentPermission,
+  boostPermissions,
   onUpdate,
+  onUpdateBoost,
 }: PermissionEditProps) => {
   const intl = useIntl();
   const settings = useSettings();
@@ -319,6 +340,9 @@ export const PermissionEdit = ({
         },
       ],
     },
+  ];
+
+  const otherOptions: PermissionItem[] = [
     {
       id: 'manageissues',
       name: intl.formatMessage(messages.manageissues),
@@ -357,18 +381,72 @@ export const PermissionEdit = ({
     },
   ];
 
+  const boostOptions: PermissionItem[] = Object.entries(
+    boostPermissionGroups
+  ).flatMap(([group, editions]) => {
+    const key = group as keyof typeof boostPermissionGroups;
+    const action = intl.formatMessage(messages[key]);
+    return editions.map(([all, movie, tv], index) => {
+      const id = `boost-permission-${group}-${index}`;
+      const withQuality = (name: string) =>
+        index === 0 ? name : intl.formatMessage(messages.boost4k, { name });
+      const describe = (media: 'all' | 'movies' | 'series') =>
+        intl.formatMessage(messages[`${key}Description`], {
+          quality: index === 0 ? 'standard' : 'uhd',
+          media,
+        });
+      return {
+        id,
+        name: withQuality(action),
+        description: describe('all'),
+        permission: all,
+        children: [
+          {
+            id: `${id}-movies`,
+            name: withQuality(
+              intl.formatMessage(messages.boostMovies, { name: action })
+            ),
+            description: describe('movies'),
+            permission: movie,
+          },
+          {
+            id: `${id}-series`,
+            name: withQuality(
+              intl.formatMessage(messages.boostSeries, { name: action })
+            ),
+            description: describe('series'),
+            permission: tv,
+          },
+        ],
+      };
+    });
+  });
+  const regularOption = (option: PermissionItem) => (
+    <PermissionOption
+      key={option.id}
+      option={option}
+      actingUser={actingUser}
+      currentUser={currentUser}
+      currentPermission={currentPermission}
+      onUpdate={onUpdate}
+    />
+  );
+
   return (
     <>
-      {permissionList.map((permissionItem) => (
+      {permissionList.map(regularOption)}
+      {boostOptions.map((option) => (
         <PermissionOption
-          key={`permission-option-${permissionItem.id}`}
-          option={permissionItem}
-          actingUser={actingUser}
+          key={option.id}
+          option={option}
+          boost
+          admin={hasPermission(Permission.ADMIN, currentPermission)}
           currentUser={currentUser}
-          currentPermission={currentPermission}
-          onUpdate={(newPermission) => onUpdate(newPermission)}
+          currentPermission={boostPermissions}
+          onUpdate={onUpdateBoost}
         />
       ))}
+      {otherOptions.map(regularOption)}
     </>
   );
 };

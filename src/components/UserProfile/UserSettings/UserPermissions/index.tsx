@@ -37,7 +37,7 @@ const UserPermissions = () => {
     data,
     error,
     mutate: revalidate,
-  } = useSWR<{ permissions?: number }>(
+  } = useSWR<{ permissions?: number; boostPermissions?: number }>(
     user ? `/api/v1/user/${user?.id}/settings/permissions` : null
   );
 
@@ -80,12 +80,14 @@ const UserPermissions = () => {
       <Formik
         initialValues={{
           currentPermissions: data?.permissions,
+          boostPermissions: data.boostPermissions ?? 0,
         }}
         enableReinitialize
         onSubmit={async (values) => {
           try {
             await axios.post(`/api/v1/user/${user?.id}/settings/permissions`, {
               permissions: values.currentPermissions ?? 0,
+              boostPermissions: values.boostPermissions,
             });
 
             addToast(intl.formatMessage(messages.toastSettingsSuccess), {
@@ -111,8 +113,12 @@ const UserPermissions = () => {
                   actingUser={currentUser}
                   currentUser={user}
                   currentPermission={values.currentPermissions ?? 0}
+                  boostPermissions={values.boostPermissions}
                   onUpdate={(newPermission) =>
                     setFieldValue('currentPermissions', newPermission)
+                  }
+                  onUpdateBoost={(value) =>
+                    setFieldValue('boostPermissions', value)
                   }
                 />
               </div>

@@ -111,6 +111,9 @@ export class User {
   @Column({ type: 'integer', default: 0 })
   public permissions = 0;
 
+  @Column({ type: 'integer', default: 0 })
+  public boostPermissions = 0;
+
   @Column()
   public avatar: string;
 
