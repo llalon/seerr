@@ -16,6 +16,8 @@
   "components.Blocklist.mediaTmdbId": "tmdb Id",
   "components.Blocklist.mediaType": "Type",
   "components.Blocklist.showAllBlocklisted": "Show All Blocklisted Media",
+  "components.BoostButton.boost": "Boost",
+  "components.BoostButton.superBoost": "Super Boost",
   "components.CollectionDetails.numberofmovies": "{count} Movies",
   "components.CollectionDetails.overview": "Overview",
   "components.CollectionDetails.removefromblocklistpartialcount": "{removeLabel} ({count, plural, one {# movie} other {# movies}})",

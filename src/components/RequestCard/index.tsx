@@ -1,4 +1,5 @@
 import Spinner from '@app/assets/spinner.svg';
+import BoostButton from '@app/components/BoostButton';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
@@ -477,7 +478,13 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
               />
             )}
           </div>
-          <div className="flex flex-1 items-end space-x-2">
+          <div className="flex flex-1 flex-wrap content-end items-end gap-2">
+            <BoostButton
+              requests={[requestData]}
+              media={requestData.media}
+              buttonSize="sm"
+              compact
+            />
             {requestData.status === MediaRequestStatus.FAILED &&
               hasPermission(Permission.MANAGE_REQUESTS) && (
                 <Button
