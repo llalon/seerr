@@ -28,9 +28,9 @@ const messages = defineMessages('components.BoostButton', {
   waitingForItem: 'Waiting for item',
   applied: 'Applied',
   updateError: 'Could not update this boost. Refresh and try again.',
-  approveBoost: 'Approve boost',
-  declineBoost: 'Decline boost',
-  retryBoost: 'Retry boost',
+  approveBoost: 'Approve Boost',
+  declineBoost: 'Decline Boost',
+  retryBoost: 'Retry Boost',
 });
 
 const boostButtons = [
@@ -135,10 +135,12 @@ const BoostButton = ({
             hasBoostPermission(user, permission, request.type, is4k)
         )
       : [];
+    const reviewRequest =
+      canReview && boost
+        ? editionRequests.find((entry) => entry.id === boost.requestId)
+        : undefined;
     const reviewActions =
-      canReview &&
-      boost &&
-      editionRequests.some((entry) => entry.id === boost.requestId)
+      boost && reviewRequest
         ? boostReviewActions[boost.status].filter(
             (action) => action !== 'retry' || !boost.waitingForItem
           )
@@ -203,7 +205,11 @@ const BoostButton = ({
                 buttonType={reviewButtons[action].buttonType}
                 buttonSize="sm"
                 disabled={
-                  updating || (action === 'approve' && boost.waitingForItem)
+                  updating ||
+                  (action === 'approve' &&
+                    (boost.waitingForItem ||
+                      !reviewRequest ||
+                      !canBoostRequest(reviewRequest, media)))
                 }
                 onClick={() =>
                   update(

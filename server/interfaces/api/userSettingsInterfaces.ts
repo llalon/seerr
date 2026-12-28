@@ -1,5 +1,10 @@
 import type { NotificationAgentKey } from '@server/lib/settings';
 
+export interface UserPermissionsResponse {
+  permissions: number;
+  boostPermissions: number;
+}
+
 export interface UserSettingsGeneralResponse {
   username?: string;
   email?: string;

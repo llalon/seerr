@@ -8,6 +8,7 @@ import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
 import { UserSettings } from '@server/entity/UserSettings';
 import type {
+  UserPermissionsResponse,
   UserSettingsGeneralResponse,
   UserSettingsNotificationsResponse,
 } from '@server/interfaces/api/userSettingsInterfaces';
@@ -827,11 +828,6 @@ userSettingsRoutes.get<{ id: string }>(
     }
   }
 );
-
-type UserPermissionsResponse = {
-  permissions: number;
-  boostPermissions: number;
-};
 
 userSettingsRoutes.get<{ id: string }, UserPermissionsResponse>(
   '/permissions',

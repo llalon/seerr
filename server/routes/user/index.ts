@@ -209,8 +209,7 @@ router.post(
         avatar: body.avatar ?? avatar,
         username: body.username,
         password: body.password,
-        permissions: settings.main.defaultPermissions,
-        boostPermissions: settings.main.defaultBoostPermissions,
+        ...settings.defaultUserPermissions,
         plexToken: '',
         userType: UserType.LOCAL,
       });
@@ -740,8 +739,7 @@ router.post(
               const newUser = new User({
                 plexUsername: account.username,
                 email: account.email,
-                permissions: settings.main.defaultPermissions,
-                boostPermissions: settings.main.defaultBoostPermissions,
+                ...settings.defaultUserPermissions,
                 plexId: parseInt(account.id),
                 plexToken: '',
                 avatar: account.thumb,
@@ -822,8 +820,7 @@ router.post(
               `BOT_seerr_${jellyfinUser?.Name ?? ''}`
             ).toString('base64'),
             email: jellyfinUser?.Name,
-            permissions: settings.main.defaultPermissions,
-            boostPermissions: settings.main.defaultBoostPermissions,
+            ...settings.defaultUserPermissions,
             avatar: `/avatarproxy/${jellyfinUser?.Id}`,
             userType:
               settings.main.mediaServerType === MediaServerType.JELLYFIN

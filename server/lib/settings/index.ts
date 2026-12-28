@@ -653,6 +653,13 @@ class Settings {
     this.data.main = mergeSettings(this.data.main, data);
   }
 
+  get defaultUserPermissions() {
+    return {
+      permissions: this.main.defaultPermissions,
+      boostPermissions: this.main.defaultBoostPermissions,
+    };
+  }
+
   get plex(): PlexSettings {
     return this.data.plex;
   }
