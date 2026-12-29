@@ -6936,7 +6936,7 @@ paths:
   /request/{requestId}/boost:
     post:
       summary: Request a boost or upgrade a boost to Super Boost
-      description: Any user with the matching Boost or Super Boost permission can boost an eligible request. Saving an auto-approved boost dispatches tagging asynchronously. Boosts for unlinked items remain pending for manual approval.
+      description: Any user with the matching Boost or Super Boost permission can boost an approved request for unavailable media. Saving an auto-approved boost dispatches tagging asynchronously. Boosts for unlinked items remain pending for manual approval.
       tags: [request]
       parameters:
         - in: path
@@ -7004,10 +7004,10 @@ paths:
           description: The boost type has changed
         '502':
           description: Tag removal failed and the boost was retained
-  /request/boost/{boostId}/{decision}:
-    post:
-      summary: Approve or decline a pending boost, or retry a failed tag update
-      description: Requires the `MANAGE_REQUESTS` permission or `ADMIN`. Approvals and retries require a linked item and dispatch tagging asynchronously.
+  /request/boost/{boostId}/status:
+    put:
+      summary: Set a boost to approved or declined
+      description: Requires the `MANAGE_REQUESTS` permission or `ADMIN`. Approving a pending or failed boost dispatches tagging for the linked item asynchronously. If the update no longer applies, the current boost is returned.
       tags: [request]
       parameters:
         - in: path
@@ -7016,27 +7016,25 @@ paths:
           schema:
             type: string
             pattern: '^[1-9][0-9]*$'
-        - in: path
-          name: decision
-          required: true
-          schema:
-            type: string
-            enum: [approve, decline, retry]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [isSuperBoost]
+              required: [status, isSuperBoost]
               additionalProperties: false
               properties:
+                status:
+                  type: integer
+                  enum: [2, 3]
+                  description: Approved (2) or declined (3).
                 isSuperBoost:
                   type: boolean
                   description: The boost type shown to the reviewer.
       responses:
         '200':
-          description: Boost reviewed
+          description: Current boost status
           content:
             application/json:
               schema:
@@ -7045,8 +7043,6 @@ paths:
           description: Review permission denied
         '404':
           description: Boost not found
-        '409':
-          description: The boost changed or can no longer be reviewed
   /request/{requestId}/retry:
     post:
       summary: Retry failed request

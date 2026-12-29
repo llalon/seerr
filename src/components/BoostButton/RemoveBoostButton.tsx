@@ -1,14 +1,13 @@
 import ConfirmButton from '@app/components/Common/ConfirmButton';
+import useRequestBoosts from '@app/hooks/useRequestBoosts';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { TrashIcon } from '@heroicons/react/24/solid';
-import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfaces';
 import axios from 'axios';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';
-import useSWR from 'swr';
 
 const messages = defineMessages('components.RemoveBoostButton', {
   removeBoost: 'Remove Boost',
@@ -33,10 +32,8 @@ const RemoveBoostButton = ({
   const { hasPermission } = useUser();
   const { addToast } = useToasts();
   const [removing, setRemoving] = useState(false);
-  const { data: boosts, mutate } = useSWR<RequestBoostResponse[]>(
-    hasPermission(Permission.MANAGE_REQUESTS)
-      ? `/api/v1/request/boost?mediaId=${mediaId}`
-      : null
+  const { data: boosts, mutate } = useRequestBoosts(
+    hasPermission(Permission.MANAGE_REQUESTS) ? mediaId : undefined
   );
   const boost = boosts?.find((entry) => entry.requestId === requestId);
   if (!boost) return null;

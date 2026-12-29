@@ -1,5 +1,6 @@
 import Spinner from '@app/assets/spinner.svg';
 import BoostButton from '@app/components/BoostButton';
+import BoostStatusBadge from '@app/components/BoostButton/BoostStatusBadge';
 import RemoveBoostButton from '@app/components/BoostButton/RemoveBoostButton';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
@@ -145,8 +146,8 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                     </Link>
                   </div>
                 )}
-                <div className="mt-2 flex items-center text-sm sm:mt-1">
-                  <span className="mr-2 hidden font-bold sm:block">
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:mt-1">
+                  <span className="hidden font-bold sm:block">
                     {intl.formatMessage(globalMessages.status)}
                   </span>
                   {requestData.status === MediaRequestStatus.DECLINED ||
@@ -176,6 +177,10 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                       }
                     />
                   )}
+                  <BoostStatusBadge
+                    mediaId={requestData.media.id}
+                    is4k={requestData.is4k}
+                  />
                 </div>
               </>
             )}
@@ -440,8 +445,8 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
               </div>
             </div>
           )}
-          <div className="mt-2 flex items-center text-sm sm:mt-1">
-            <span className="mr-2 hidden font-bold sm:block">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:mt-1">
+            <span className="hidden font-bold sm:block">
               {intl.formatMessage(globalMessages.status)}
             </span>
             {requestData.status === MediaRequestStatus.DECLINED ? (
@@ -483,6 +488,10 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                 }
               />
             )}
+            <BoostStatusBadge
+              mediaId={requestData.media.id}
+              is4k={requestData.is4k}
+            />
           </div>
           <div className="flex flex-1 flex-wrap content-end items-end gap-2">
             <BoostButton

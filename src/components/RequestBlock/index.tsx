@@ -1,3 +1,4 @@
+import BoostStatusBadge from '@app/components/BoostButton/BoostStatusBadge';
 import RemoveBoostButton from '@app/components/BoostButton/RemoveBoostButton';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
@@ -204,12 +205,8 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
         </div>
         <div className="mt-2 sm:flex sm:justify-between">
           <div className="sm:flex">
-            <div className="mr-6 flex items-center text-sm leading-5">
-              {request.is4k && (
-                <span className="mr-1">
-                  <Badge badgeType="warning">4K</Badge>
-                </span>
-              )}
+            <div className="mr-6 flex flex-wrap items-center gap-1 text-sm leading-5">
+              {request.is4k && <Badge badgeType="warning">4K</Badge>}
               {request.status === MediaRequestStatus.APPROVED && (
                 <Badge badgeType="success">
                   {intl.formatMessage(globalMessages.approved)}
@@ -235,6 +232,10 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
                   {intl.formatMessage(globalMessages.completed)}
                 </Badge>
               )}
+              <BoostStatusBadge
+                mediaId={request.media.id}
+                is4k={request.is4k}
+              />
             </div>
           </div>
           <div className="mt-2 flex items-center text-sm leading-5 sm:mt-0">

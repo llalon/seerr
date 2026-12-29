@@ -1352,7 +1352,7 @@ describe('Request boosts', () => {
   }
 
   it('sends tags only for approvals that are committed', async (t) => {
-    const original = await seedRequest();
+    const original = await seedRequest(MediaRequestStatus.APPROVED);
     configureRadarr([{ id: 0 }]);
     await getRepository(Media).update(original.media.id, {
       serviceId: 0,
@@ -1397,8 +1397,8 @@ describe('Request boosts', () => {
   });
 
   it('dispatches tags on approval without waiting for Radarr or Sonarr in the response', async (t) => {
-    const movie = await seedRequest();
-    const series = await seedPendingTvRequest();
+    const movie = await seedRequest(MediaRequestStatus.APPROVED);
+    const series = await seedPendingTvRequest(MediaRequestStatus.APPROVED);
     configureRadarr([{ id: 0 }]);
     configureSonarr([{ id: 0 }]);
     await getRepository(Media).update(movie.media.id, {
@@ -1436,8 +1436,8 @@ describe('Request boosts', () => {
 
     try {
       const approved = await manager
-        .post(`/request/boost/${pending.body.id}/approve`)
-        .send({ isSuperBoost: false })
+        .put(`/request/boost/${pending.body.id}/status`)
+        .send({ isSuperBoost: false, status: RequestBoostStatus.APPROVED })
         .timeout(1500)
         .expect(200);
       assert.equal(approved.body.status, RequestBoostStatus.APPROVED);
@@ -1464,9 +1464,9 @@ describe('Request boosts', () => {
     ]);
   });
 
-  it('keeps unlinked boosts pending and tags only when approved or retried', async (t) => {
-    const movie = await seedRequest();
-    const series = await seedPendingTvRequest(MediaRequestStatus.PENDING, {
+  it('keeps unlinked boosts pending and uses the same approval for failed boosts', async (t) => {
+    const movie = await seedRequest(MediaRequestStatus.APPROVED);
+    const series = await seedPendingTvRequest(MediaRequestStatus.APPROVED, {
       is4k: true,
     });
     const manager = await loginAs('admin@seerr.dev', 'test1234');
@@ -1493,10 +1493,14 @@ describe('Request boosts', () => {
     });
     assert.equal(standard.body.status, RequestBoostStatus.PENDING);
     assert.equal(superBoost.body.status, RequestBoostStatus.PENDING);
-    await manager
-      .post(`/request/boost/${superBoost.body.id}/approve`)
-      .send({ isSuperBoost: true })
-      .expect(409);
+    const statusUrl = `/request/boost/${superBoost.body.id}/status`;
+    const approval = {
+      isSuperBoost: true,
+      status: RequestBoostStatus.APPROVED,
+    };
+    const unlinked = await manager.put(statusUrl).send(approval).expect(200);
+    assert.equal(unlinked.body.status, RequestBoostStatus.PENDING);
+    assert.equal(unlinked.body.waitingForItem, true);
     assert.equal(movieTag.mock.callCount(), 0);
     assert.equal(seriesTag.mock.callCount(), 0);
 
@@ -1516,13 +1520,10 @@ describe('Request boosts', () => {
     assert.equal(movieTag.mock.callCount(), 0);
     assert.equal(seriesTag.mock.callCount(), 0);
     await manager
-      .post(`/request/boost/${standard.body.id}/approve`)
-      .send({ isSuperBoost: false })
+      .put(`/request/boost/${standard.body.id}/status`)
+      .send({ isSuperBoost: false, status: RequestBoostStatus.APPROVED })
       .expect(200);
-    await manager
-      .post(`/request/boost/${superBoost.body.id}/approve`)
-      .send({ isSuperBoost: true })
-      .expect(200);
+    await manager.put(statusUrl).send(approval).expect(200);
     await waitForBoostStatus(standard.body.id, RequestBoostStatus.APPLIED);
     await waitForBoostStatus(superBoost.body.id, RequestBoostStatus.FAILED);
     assert.deepEqual(movieTag.mock.calls[0].arguments, [
@@ -1535,22 +1536,29 @@ describe('Request boosts', () => {
       1234,
       'super-boosted',
     ]);
-    const retried = await manager
-      .post(`/request/boost/${superBoost.body.id}/retry`)
-      .send({ isSuperBoost: true })
+    const approvedAgain = await manager
+      .put(statusUrl)
+      .send(approval)
       .expect(200);
-    assert.equal(retried.body.status, RequestBoostStatus.APPROVED);
+    assert.equal(approvedAgain.body.status, RequestBoostStatus.APPROVED);
     const applied = await waitForBoostStatus(
       superBoost.body.id,
       RequestBoostStatus.APPLIED
     );
     assert.equal(applied.serviceId, 2);
+
+    const repeated = await manager.put(statusUrl).send(approval).expect(200);
+    assert.equal(repeated.body.status, RequestBoostStatus.APPLIED);
+    await manager
+      .put(statusUrl)
+      .send({ isSuperBoost: true, status: RequestBoostStatus.APPLIED })
+      .expect(400);
     assert.equal(movieTag.mock.callCount(), 1);
     assert.equal(seriesTag.mock.callCount(), 2);
   });
 
   it('rejects boosts for available media and creates one row for concurrent submissions', async () => {
-    const original = await seedRequest();
+    const original = await seedRequest(MediaRequestStatus.APPROVED);
     const owner = await loginAs('demo@seerr.dev', 'test1234');
     const submit = `/request/${original.id}/boost`;
     await owner.post(submit).send({ isSuperBoost: false }).expect(403);
@@ -1573,7 +1581,7 @@ describe('Request boosts', () => {
     assert.equal(await getRepository(RequestBoost).count(), 1);
   });
 
-  it('allows a non-owner to boost and another eligible user to upgrade it', async (t) => {
+  it('rejects both boost types before request approval and lets non-owners boost after approval', async (t) => {
     const requester = await seedUser('admin@seerr.dev');
     const original = await seedRequest(MediaRequestStatus.PENDING, {
       requestedBy: requester,
@@ -1584,7 +1592,16 @@ describe('Request boosts', () => {
     const boosterUser = await seedUser('demo@seerr.dev');
     await getRepository(User).update(boosterUser.id, {
       boostPermissions:
-        BoostPermission.BOOST | BoostPermission.AUTO_APPROVE_SUPER_BOOST,
+        BoostPermission.BOOST |
+        BoostPermission.SUPER_BOOST |
+        BoostPermission.AUTO_APPROVE_SUPER_BOOST,
+    });
+
+    await booster.post(submit).send({ isSuperBoost: false }).expect(409);
+    await booster.post(submit).send({ isSuperBoost: true }).expect(409);
+    assert.equal(await getRepository(RequestBoost).count(), 0);
+    await getRepository(MediaRequest).update(original.id, {
+      status: MediaRequestStatus.APPROVED,
     });
 
     const created = await booster
@@ -1600,9 +1617,6 @@ describe('Request boosts', () => {
     assert.equal(submitted.requestedBy.email, 'demo@seerr.dev');
 
     // Approved original requests must still appear in the pending boost queue.
-    await getRepository(MediaRequest).update(original.id, {
-      status: MediaRequestStatus.APPROVED,
-    });
     const queue = await manager
       .get('/request?filter=pendingboosts')
       .expect(200);
@@ -1611,21 +1625,19 @@ describe('Request boosts', () => {
       [original.id]
     );
 
-    const review = `/request/boost/${created.body.id}`;
-    await booster
-      .post(`${review}/approve`)
-      .send({ isSuperBoost: false })
-      .expect(403);
+    const review = `/request/boost/${created.body.id}/status`;
+    const approval = {
+      isSuperBoost: false,
+      status: RequestBoostStatus.APPROVED,
+    };
+    await booster.put(review).send(approval).expect(403);
     configureRadarr([{ id: 0 }]);
     await getRepository(Media).update(original.media.id, {
       serviceId: 0,
       externalServiceId: 50,
     });
     t.mock.method(RadarrAPI.prototype, 'addMovieTag', async () => undefined);
-    const approved = await manager
-      .post(`${review}/approve`)
-      .send({ isSuperBoost: false })
-      .expect(200);
+    const approved = await manager.put(review).send(approval).expect(200);
     assert.equal(approved.body.status, RequestBoostStatus.APPROVED);
     await waitForBoostStatus(created.body.id, RequestBoostStatus.APPLIED);
     assert.equal(approved.body.waitingForItem, false);
@@ -1651,13 +1663,12 @@ describe('Request boosts', () => {
     await getRepository(User).update(requester.id, {
       permissions: requester.permissions,
     });
-    await manager
-      .post(`${review}/approve`)
-      .send({ isSuperBoost: false })
-      .expect(409);
+    const stale = await manager.put(review).send(approval).expect(200);
+    assert.equal(stale.body.isSuperBoost, true);
+    assert.equal(stale.body.status, RequestBoostStatus.PENDING);
     const declined = await manager
-      .post(`${review}/decline`)
-      .send({ isSuperBoost: true })
+      .put(review)
+      .send({ isSuperBoost: true, status: RequestBoostStatus.DECLINED })
       .expect(200);
     assert.equal(declined.body.status, RequestBoostStatus.DECLINED);
 
@@ -1752,7 +1763,7 @@ describe('Request boosts', () => {
   });
 
   it('requires a matching 4K Super Boost grant and independently auto-approves it', async (t) => {
-    const original = await seedRequest(MediaRequestStatus.PENDING, {
+    const original = await seedRequest(MediaRequestStatus.APPROVED, {
       is4k: true,
     });
     const owner = await loginAs('demo@seerr.dev', 'test1234');

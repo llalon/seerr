@@ -1,10 +1,9 @@
 import Alert from '@app/components/Common/Alert';
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import Modal from '@app/components/Common/Modal';
+import useRequestBoosts from '@app/hooks/useRequestBoosts';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
-import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import { BoltIcon, RocketLaunchIcon } from '@heroicons/react/24/solid';
@@ -12,8 +11,9 @@ import { RequestBoostStatus } from '@server/constants/media';
 import type Media from '@server/entity/Media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfaces';
+import type { BoostReviewStatus } from '@server/lib/boostEligibility';
 import {
-  boostReviewActions,
+  boostStatusUpdates,
   canBoostRequest,
   getBoostTarget,
 } from '@server/lib/boostEligibility';
@@ -21,24 +21,17 @@ import { hasBoostPermission } from '@server/lib/boostPermissions';
 import axios from 'axios';
 import { Fragment, useState } from 'react';
 import { useIntl } from 'react-intl';
-import useSWR from 'swr';
 import { twMerge } from 'tailwind-merge';
+import { formatBoostName } from './messages';
 
 const messages = defineMessages('components.BoostButton', {
-  boost: 'Boost',
-  superBoost: 'Super Boost',
-  edition4k: '{name} (4K)',
-  boostStatus: '{name} · {status}',
   autoApproveNotice: '{name} will be approved automatically.',
   pendingApprovalNotice: '{name} will need approval from a request manager.',
   waitingForItemNotice:
     'A request manager can approve {name} once the item is linked in Radarr or Sonarr.',
-  waitingForItem: 'Waiting for item',
-  applied: 'Applied',
-  updateError: 'Could not update this boost. Refresh and try again.',
+  updateError: 'Could not update this boost. Try again.',
   approveBoost: 'Approve Boost',
   declineBoost: 'Decline Boost',
-  retryBoost: 'Retry Boost',
 });
 
 const boostButtons = [
@@ -59,18 +52,15 @@ const boostButtons = [
 ] as const;
 
 const reviewButtons = {
-  approve: { label: messages.approveBoost, buttonType: 'success' },
-  decline: { label: messages.declineBoost, buttonType: 'danger' },
-  retry: { label: messages.retryBoost, buttonType: 'primary' },
+  [RequestBoostStatus.APPROVED]: {
+    label: messages.approveBoost,
+    buttonType: 'success',
+  },
+  [RequestBoostStatus.DECLINED]: {
+    label: messages.declineBoost,
+    buttonType: 'danger',
+  },
 } as const;
-
-const statusMessages = {
-  [RequestBoostStatus.PENDING]: globalMessages.pending,
-  [RequestBoostStatus.APPROVED]: globalMessages.approved,
-  [RequestBoostStatus.DECLINED]: globalMessages.declined,
-  [RequestBoostStatus.APPLIED]: messages.applied,
-  [RequestBoostStatus.FAILED]: globalMessages.failed,
-};
 
 interface BoostButtonProps {
   requests?: Pick<MediaRequest, 'id' | 'is4k' | 'status' | 'type'>[];
@@ -107,21 +97,25 @@ const BoostButton = ({
     isSuperBoost: boolean;
   }>();
   const canReview = !!onReview && hasPermission(Permission.MANAGE_REQUESTS);
-  const { data: boosts, mutate } = useSWR<RequestBoostResponse[]>(
-    user && media && requests.length > 0
-      ? `/api/v1/request/boost?mediaId=${media.id}`
-      : null
+  const { data: boosts, mutate } = useRequestBoosts(
+    user && requests.length > 0 ? media?.id : undefined
   );
 
   if (!user || !media || !boosts) {
     return null;
   }
 
-  const update = async (url: string, isSuperBoost: boolean, review = false) => {
+  const update = async (
+    url: string,
+    isSuperBoost: boolean,
+    status?: BoostReviewStatus
+  ) => {
     setUpdating(true);
     try {
-      const { data: boost } = await axios.post<RequestBoostResponse>(url, {
-        isSuperBoost,
+      const { data: boost } = await axios.request<RequestBoostResponse>({
+        url,
+        method: status === undefined ? 'POST' : 'PUT',
+        data: { isSuperBoost, status },
       });
       await mutate(
         (current = []) => [
@@ -130,12 +124,26 @@ const BoostButton = ({
         ],
         { revalidate: false }
       );
-      if (review) onReview?.();
-    } catch {
-      addToast(intl.formatMessage(messages.updateError), {
-        appearance: 'error',
-      });
-      await mutate();
+      if (status !== undefined) onReview?.();
+    } catch (error) {
+      const response = axios.isAxiosError<{
+        message?: unknown;
+        error?: unknown;
+      }>(error)
+        ? error.response
+        : undefined;
+      const message = response?.data?.message ?? response?.data?.error;
+      const rejected =
+        response && response.status >= 400 && response.status < 500;
+      addToast(
+        rejected && typeof message === 'string' && message.trim()
+          ? message
+          : intl.formatMessage(messages.updateError),
+        {
+          appearance: 'error',
+        }
+      );
+      await mutate().catch(() => undefined);
     } finally {
       setUpdating(false);
     }
@@ -168,41 +176,18 @@ const BoostButton = ({
       canReview && boost
         ? editionRequests.find((entry) => entry.id === boost.requestId)
         : undefined;
-    const reviewActions =
-      boost && reviewRequest
-        ? boostReviewActions[boost.status].filter(
-            (action) => action !== 'retry' || !boost.waitingForItem
-          )
-        : [];
-    if (!boost && submitOptions.length === 0) return null;
+    const reviewStatuses =
+      boost && reviewRequest ? boostStatusUpdates[boost.status] : [];
+    if (submitOptions.length === 0 && reviewStatuses.length === 0) return null;
 
-    const label = (isSuperBoost: boolean) => {
-      const name = intl.formatMessage(
-        isSuperBoost ? messages.superBoost : messages.boost
-      );
-      return is4k ? intl.formatMessage(messages.edition4k, { name }) : name;
-    };
-    const status =
-      boost &&
-      ((boost.status === RequestBoostStatus.PENDING ||
-        boost.status === RequestBoostStatus.APPROVED) &&
-      boost.waitingForItem
-        ? messages.waitingForItem
-        : statusMessages[boost.status]);
+    const label = (isSuperBoost: boolean) =>
+      formatBoostName(intl, isSuperBoost, is4k);
 
     return (
       <div
         className="flex min-w-0 grow flex-wrap items-center gap-2"
         key={String(is4k)}
       >
-        {boost && status && (
-          <Badge className="max-w-full !whitespace-normal">
-            {intl.formatMessage(messages.boostStatus, {
-              name: label(boost.isSuperBoost),
-              status: intl.formatMessage(status),
-            })}
-          </Badge>
-        )}
         {request && submitOptions.length > 0 && (
           <div className="flex grow gap-2">
             {submitOptions.map(
@@ -260,30 +245,29 @@ const BoostButton = ({
             </Modal>
           </Transition>
         )}
-        {boost && reviewActions.length > 0 && (
+        {boost && reviewRequest && reviewStatuses.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            {reviewActions.map((action) => (
+            {reviewStatuses.map((reviewStatus) => (
               <Button
-                key={action}
+                key={reviewStatus}
                 type="button"
-                buttonType={reviewButtons[action].buttonType}
+                buttonType={reviewButtons[reviewStatus].buttonType}
                 buttonSize="sm"
                 disabled={
                   updating ||
-                  (action === 'approve' &&
+                  (reviewStatus === RequestBoostStatus.APPROVED &&
                     (boost.waitingForItem ||
-                      !reviewRequest ||
                       !canBoostRequest(reviewRequest, media)))
                 }
                 onClick={() =>
                   update(
-                    `/api/v1/request/boost/${boost.id}/${action}`,
+                    `/api/v1/request/boost/${boost.id}/status`,
                     boost.isSuperBoost,
-                    true
+                    reviewStatus
                   )
                 }
               >
-                {intl.formatMessage(reviewButtons[action].label)}
+                {intl.formatMessage(reviewButtons[reviewStatus].label)}
               </Button>
             ))}
           </div>

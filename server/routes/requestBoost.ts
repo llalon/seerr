@@ -4,8 +4,7 @@ import { MediaRequest } from '@server/entity/MediaRequest';
 import { RequestBoost } from '@server/entity/RequestBoost';
 import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfaces';
 import {
-  boostDecisions,
-  boostReviewActions,
+  boostStatusUpdates,
   canBoostRequest,
   getBoostTarget,
 } from '@server/lib/boostEligibility';
@@ -110,7 +109,7 @@ routes.post<
           return next({
             status: 409,
             message:
-              'Only pending or approved requests for unavailable media can be boosted.',
+              'Only approved requests for unavailable media can be boosted.',
           });
         }
 
@@ -166,25 +165,28 @@ routes.post<
   });
 });
 
-routes.post<
-  { boostId: string; decision: string },
+routes.put<
+  { boostId: string },
   RequestBoostResponse,
-  { isSuperBoost: boolean }
+  { status: number; isSuperBoost: boolean }
 >(
-  '/boost/:boostId/:decision',
+  '/boost/:boostId/status',
   isAuthenticated(Permission.MANAGE_REQUESTS),
   async (req, res, next) => {
-    const decision = boostDecisions.find(
-      (action) => action === req.params.decision
-    );
+    const { status, isSuperBoost } = req.body ?? {};
     const boostId = Number(req.params.boostId);
     if (!Number.isSafeInteger(boostId) || boostId <= 0) {
       return next({ status: 400, message: 'A valid boost ID is required.' });
     }
-    if (!decision || typeof req.body?.isSuperBoost !== 'boolean') {
+    if (
+      (status !== RequestBoostStatus.APPROVED &&
+        status !== RequestBoostStatus.DECLINED) ||
+      typeof isSuperBoost !== 'boolean'
+    ) {
       return next({
         status: 400,
-        message: 'A valid decision and boost type are required.',
+        message:
+          'An approved or declined status and a boost type are required.',
       });
     }
     const boosts = getRepository(RequestBoost);
@@ -206,42 +208,25 @@ routes.post<
         });
         if (!boost) return next({ status: 404, message: 'Boost not found.' });
 
-        const retry = decision === 'retry';
-        const approved = decision === 'approve';
         if (
-          boost.isSuperBoost !== req.body.isSuperBoost ||
-          !boostReviewActions[boost.status].includes(decision)
+          boost.isSuperBoost !== isSuperBoost ||
+          !boostStatusUpdates[boost.status].includes(status)
         ) {
-          return next({
-            status: 409,
-            message:
-              'The boost changed or is no longer eligible for this action.',
-          });
+          return res.json(summarizeBoost(boost));
         }
-        if ((approved || retry) && !getBoostTarget(boost.media, boost.is4k)) {
-          return next({
-            status: 409,
-            message:
-              'The item must be linked in Radarr or Sonarr before applying the boost tag.',
-          });
-        }
-        if (approved && !canBoostRequest(boost.request, boost.media)) {
-          return next({
-            status: 409,
-            message: 'The original request is no longer eligible for a boost.',
-          });
+        if (
+          status === RequestBoostStatus.APPROVED &&
+          (!getBoostTarget(boost.media, boost.is4k) ||
+            !canBoostRequest(boost.request, boost.media))
+        ) {
+          return res.json(summarizeBoost(boost));
         }
 
-        boost.status =
-          approved || retry
-            ? RequestBoostStatus.APPROVED
-            : RequestBoostStatus.DECLINED;
-        if (retry) {
-          boost.updatedAt = new Date();
-        } else {
+        if (boost.status === RequestBoostStatus.PENDING) {
           boost.reviewedBy = req.user ?? null;
           boost.reviewedAt = new Date();
         }
+        boost.status = status;
         await boosts.save(boost);
         return res.json(summarizeBoost(boost));
       }

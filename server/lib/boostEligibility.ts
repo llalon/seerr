@@ -6,18 +6,22 @@ import {
 import type Media from '@server/entity/Media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 
-export const boostDecisions = ['approve', 'decline', 'retry'] as const;
-export type BoostDecision = (typeof boostDecisions)[number];
+export type BoostReviewStatus =
+  | RequestBoostStatus.APPROVED
+  | RequestBoostStatus.DECLINED;
 
-export const boostReviewActions: Record<
+export const boostStatusUpdates: Record<
   RequestBoostStatus,
-  readonly BoostDecision[]
+  readonly BoostReviewStatus[]
 > = {
-  [RequestBoostStatus.PENDING]: ['approve', 'decline'],
-  [RequestBoostStatus.APPROVED]: ['retry'],
+  [RequestBoostStatus.PENDING]: [
+    RequestBoostStatus.APPROVED,
+    RequestBoostStatus.DECLINED,
+  ],
+  [RequestBoostStatus.APPROVED]: [],
   [RequestBoostStatus.DECLINED]: [],
   [RequestBoostStatus.APPLIED]: [],
-  [RequestBoostStatus.FAILED]: ['retry'],
+  [RequestBoostStatus.FAILED]: [RequestBoostStatus.APPROVED],
 };
 
 export function getBoostTarget(
@@ -42,8 +46,7 @@ export function canBoostRequest(
 ): boolean {
   const status = request.is4k ? media.status4k : media.status;
   return (
-    (request.status === MediaRequestStatus.PENDING ||
-      request.status === MediaRequestStatus.APPROVED) &&
+    request.status === MediaRequestStatus.APPROVED &&
     status !== MediaStatus.AVAILABLE &&
     status !== MediaStatus.BLOCKLISTED
   );

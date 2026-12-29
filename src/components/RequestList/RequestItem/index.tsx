@@ -1,5 +1,6 @@
 import Spinner from '@app/assets/spinner.svg';
 import BoostButton from '@app/components/BoostButton';
+import BoostStatusBadge from '@app/components/BoostButton/BoostStatusBadge';
 import RemoveBoostButton from '@app/components/BoostButton/RemoveBoostButton';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
@@ -135,8 +136,8 @@ const RequestItemError = ({
         <div className="ml-4 mt-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0">
           {requestData && (
             <>
-              <div className="card-field">
-                <span className="card-field-name">
+              <div className="card-field flex-wrap gap-x-2 gap-y-1">
+                <span className="font-bold">
                   {intl.formatMessage(globalMessages.status)}
                 </span>
                 {requestData.status === MediaRequestStatus.DECLINED ||
@@ -166,6 +167,10 @@ const RequestItemError = ({
                     }
                   />
                 )}
+                <BoostStatusBadge
+                  mediaId={requestData.media.id}
+                  is4k={requestData.is4k}
+                />
               </div>
               <div className="card-field">
                 {hasPermission(
@@ -535,8 +540,8 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
             </div>
           </div>
           <div className="z-10 ml-4 mt-4 flex w-full flex-col justify-center gap-1 overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0">
-            <div className="card-field">
-              <span className="card-field-name">
+            <div className="card-field flex-wrap gap-x-2 gap-y-1">
+              <span className="font-bold">
                 {intl.formatMessage(globalMessages.status)}
               </span>
               {requestData.status === MediaRequestStatus.DECLINED ? (
@@ -578,6 +583,10 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                   }
                 />
               )}
+              <BoostStatusBadge
+                mediaId={requestData.media.id}
+                is4k={requestData.is4k}
+              />
             </div>
             <div className="card-field">
               {hasPermission(
