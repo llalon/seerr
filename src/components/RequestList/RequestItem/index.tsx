@@ -1,5 +1,6 @@
 import Spinner from '@app/assets/spinner.svg';
 import BoostButton from '@app/components/BoostButton';
+import RemoveBoostButton from '@app/components/BoostButton/RemoveBoostButton';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
@@ -276,16 +277,23 @@ const RequestItemError = ({
           )}
         </div>
       </div>
-      <div className="z-10 mt-4 flex w-full flex-col justify-center pl-4 pr-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
+      <div className="z-10 mt-4 flex w-full flex-col justify-center gap-2 pl-4 pr-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
         {hasPermission(Permission.MANAGE_REQUESTS) && requestData?.media.id && (
-          <Button
-            className="w-full"
-            buttonType="danger"
-            onClick={() => deleteRequest()}
-          >
-            <TrashIcon />
-            <span>{intl.formatMessage(messages.deleterequest)}</span>
-          </Button>
+          <>
+            <Button
+              className="w-full"
+              buttonType="danger"
+              onClick={() => deleteRequest()}
+            >
+              <TrashIcon />
+              <span>{intl.formatMessage(messages.deleterequest)}</span>
+            </Button>
+            <RemoveBoostButton
+              mediaId={requestData.media.id}
+              requestId={requestData.id}
+              className="w-full"
+            />
+          </>
         )}
       </div>
     </div>
@@ -742,6 +750,12 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                 )}
               </>
             )}
+          <RemoveBoostButton
+            mediaId={requestData.media.id}
+            requestId={requestData.id}
+            className="w-full"
+            onRemove={revalidateList}
+          />
           {requestData.status === MediaRequestStatus.PENDING &&
             hasPermission(Permission.MANAGE_REQUESTS) && (
               <div className="flex w-full flex-row space-x-2">

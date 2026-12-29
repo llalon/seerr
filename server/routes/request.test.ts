@@ -1668,6 +1668,89 @@ describe('Request boosts', () => {
     assert.equal(await getRepository(RequestBoost).count(), 1);
   });
 
+  it('lets managers remove a Boost and keeps the original request if tag removal fails or succeeds', async (t) => {
+    const original = await seedRequest();
+    configureRadarr([{ id: 0 }]);
+    const boosts = getRepository(RequestBoost);
+    const boost = await boosts.save(
+      new RequestBoost({
+        media: original.media,
+        request: original,
+        requestedBy: original.requestedBy,
+        status: RequestBoostStatus.APPLIED,
+        serviceId: 0,
+        externalServiceId: 50,
+      })
+    );
+    const removeTags = t.mock.method(
+      RadarrAPI.prototype,
+      'removeMovieTags',
+      async () => undefined
+    );
+    removeTags.mock.mockImplementationOnce(async () => {
+      throw new Error('Radarr unavailable');
+    });
+    const user = await loginAs('demo@seerr.dev', 'test1234');
+    const manager = await loginAs('admin@seerr.dev', 'test1234');
+    const path = `/request/boost/${boost.id}`;
+    await user.delete(path).query({ type: 'boost' }).expect(403);
+    await manager.delete(path).query({ type: 'superBoost' }).expect(409);
+    assert.equal(removeTags.mock.callCount(), 0);
+    await manager.delete(path).query({ type: 'boost' }).expect(502);
+    assert.ok(await boosts.existsBy({ id: boost.id }));
+    await manager.delete(path).query({ type: 'boost' }).expect(204);
+    assert.deepEqual(removeTags.mock.calls[1].arguments, [
+      50,
+      original.media.tmdbId,
+      ['boosted'],
+    ]);
+    assert.equal(await boosts.existsBy({ id: boost.id }), false);
+    assert.ok(await getRepository(MediaRequest).existsBy({ id: original.id }));
+    assert.ok(await getRepository(Media).existsBy({ id: original.media.id }));
+  });
+
+  it('removes an upgraded 4K Super Boost from Sonarr using its recorded target', async (t) => {
+    const series = await seedPendingTvRequest(MediaRequestStatus.PENDING, {
+      is4k: true,
+    });
+    configureSonarr([{ id: 1 }, { id: 2, is4k: true }]);
+    await getRepository(Media).update(series.media.id, {
+      tvdbId: 1234,
+      serviceId: 1,
+      externalServiceId: 60,
+    });
+    const boosts = getRepository(RequestBoost);
+    const boost = await boosts.save(
+      new RequestBoost({
+        media: series.media,
+        request: series,
+        requestedBy: series.requestedBy,
+        is4k: true,
+        isSuperBoost: true,
+        status: RequestBoostStatus.PENDING,
+        serviceId: 2,
+        externalServiceId: 70,
+      })
+    );
+    const removeTags = t.mock.method(
+      SonarrAPI.prototype,
+      'removeSeriesTags',
+      async () => undefined
+    );
+    const manager = await loginAs('admin@seerr.dev', 'test1234');
+    await manager
+      .delete(`/request/boost/${boost.id}`)
+      .query({ type: 'superBoost' })
+      .expect(204);
+    assert.deepEqual(removeTags.mock.calls[0].arguments, [
+      70,
+      1234,
+      ['super-boosted', 'boosted'],
+    ]);
+    assert.equal(await boosts.existsBy({ id: boost.id }), false);
+    assert.ok(await getRepository(MediaRequest).existsBy({ id: series.id }));
+  });
+
   it('requires a matching 4K Super Boost grant and independently auto-approves it', async (t) => {
     const original = await seedRequest(MediaRequestStatus.PENDING, {
       is4k: true,

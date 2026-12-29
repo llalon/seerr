@@ -11,6 +11,8 @@ import {
 } from '@server/lib/boostEligibility';
 import { hasBoostPermission } from '@server/lib/boostPermissions';
 import { Permission } from '@server/lib/permissions';
+import { removeRequestBoostTags } from '@server/lib/requestBoostTags';
+import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import requestLock, {
   mediaKey,
@@ -242,6 +244,58 @@ routes.post<
         }
         await boosts.save(boost);
         return res.json(summarizeBoost(boost));
+      }
+    );
+  }
+);
+
+routes.delete(
+  '/boost/:boostId',
+  isAuthenticated(Permission.MANAGE_REQUESTS),
+  async (req, res, next) => {
+    const boostId = Number(req.params.boostId);
+    const { type } = req.query;
+    if (!Number.isSafeInteger(boostId) || boostId <= 0) {
+      return next({ status: 400, message: 'A valid boost ID is required.' });
+    }
+    if (type !== 'boost' && type !== 'superBoost') {
+      return next({ status: 400, message: 'A valid boost type is required.' });
+    }
+
+    const boosts = getRepository(RequestBoost);
+    const findBoost = () =>
+      boosts.findOne({
+        where: { id: boostId },
+        relations: { media: true },
+        loadEagerRelations: false,
+      });
+    const entry = await findBoost();
+    if (!entry) return next({ status: 404, message: 'Boost not found.' });
+
+    return mediaLock.dispatch(
+      mediaKey(entry.media.mediaType, entry.media.tmdbId),
+      async () => {
+        const boost = await findBoost();
+        if (!boost) return next({ status: 404, message: 'Boost not found.' });
+        if (boost.isSuperBoost !== (type === 'superBoost')) {
+          return next({ status: 409, message: 'The boost type has changed.' });
+        }
+        try {
+          await removeRequestBoostTags(boost);
+        } catch (error) {
+          logger.warn('Failed to remove request boost tags', {
+            label: 'Request Boost',
+            boostId,
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          });
+          return next({
+            status: 502,
+            message: 'Could not remove the boost tag from Radarr or Sonarr.',
+          });
+        }
+        await boosts.delete(boost.id);
+        return res.status(204).send();
       }
     );
   }

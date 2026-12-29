@@ -1,5 +1,6 @@
 import Spinner from '@app/assets/spinner.svg';
 import BoostButton from '@app/components/BoostButton';
+import RemoveBoostButton from '@app/components/BoostButton/RemoveBoostButton';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
@@ -178,7 +179,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                 </div>
               </>
             )}
-            <div className="flex flex-1 items-end space-x-2">
+            <div className="flex flex-1 flex-wrap items-end gap-2">
               {hasPermission(Permission.MANAGE_REQUESTS) &&
                 requestData?.media.id && (
                   <>
@@ -203,6 +204,11 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                         <TrashIcon />
                       </Button>
                     </Tooltip>
+                    <RemoveBoostButton
+                      className="mt-4"
+                      mediaId={requestData.media.id}
+                      requestId={requestData.id}
+                    />
                   </>
                 )}
             </div>

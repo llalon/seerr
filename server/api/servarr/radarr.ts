@@ -146,6 +146,17 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
     await this.appendTag('movie', id, movie.tags, label);
   }
 
+  public async removeMovieTags(
+    id: number,
+    tmdbId: number,
+    labels: string[]
+  ): Promise<void> {
+    const movie = await this.getMovie({ id });
+    if (movie.tmdbId === tmdbId) {
+      await this.removeItemTags('movie', id, movie.tags, labels);
+    }
+  }
+
   public addMovie = async (
     options: RadarrMovieOptions
   ): Promise<RadarrMovie> => {

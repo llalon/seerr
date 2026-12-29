@@ -6975,6 +6975,35 @@ paths:
           description: Request not found
         '409':
           description: The request cannot be boosted or a boost already exists
+  /request/boost/{boostId}:
+    delete:
+      summary: Remove a Boost or Super Boost
+      description: Requires the `MANAGE_REQUESTS` permission or `ADMIN`. Removes the boost tags from the linked item and clears the boost record.
+      tags: [request]
+      parameters:
+        - in: path
+          name: boostId
+          required: true
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+        - in: query
+          name: type
+          required: true
+          schema:
+            type: string
+            enum: [boost, superBoost]
+      responses:
+        '204':
+          description: Boost removed
+        '403':
+          description: Removal permission denied
+        '404':
+          description: Boost not found
+        '409':
+          description: The boost type has changed
+        '502':
+          description: Tag removal failed and the boost was retained
   /request/boost/{boostId}/{decision}:
     post:
       summary: Approve or decline a pending boost, or retry a failed tag update

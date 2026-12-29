@@ -50,6 +50,38 @@ it('adds a boost tag through the Radarr editor and skips an already tagged movie
   );
 });
 
+it('removes only the selected item tags and skips an already removed tag', async (t) => {
+  const radarr = buildRadarr();
+  const existingTags = [2, 9];
+  t.mock.method(radarr, 'getMovie', async () => ({
+    id: 7,
+    tmdbId: 550,
+    tags: existingTags,
+  }));
+  t.mock.method(radarr, 'getTags', async () => [
+    { id: 2, label: 'keep' },
+    { id: 9, label: 'boosted' },
+  ]);
+  const put = t.mock.method(getAxios(radarr), 'put', async () => ({
+    data: [{ id: 7, tags: [2] }],
+  }));
+  await radarr.removeMovieTags(7, 550, ['boosted', 'super-boosted']);
+  assert.deepEqual(put.mock.calls[0].arguments, [
+    '/movie/editor',
+    { movieIds: [7], tags: [9], applyTags: 'remove' },
+  ]);
+  put.mock.mockImplementationOnce(async () => ({
+    data: [{ id: 7, tags: [2, 9] }],
+  }));
+  await assert.rejects(
+    () => radarr.removeMovieTags(7, 550, ['boosted']),
+    /did not confirm/
+  );
+  existingTags.pop();
+  await radarr.removeMovieTags(7, 550, ['boosted']);
+  assert.equal(put.mock.callCount(), 2);
+});
+
 describe('RadarrAPI removeMovie', () => {
   afterEach(() => mock.restoreAll());
 

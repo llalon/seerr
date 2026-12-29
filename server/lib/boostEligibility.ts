@@ -20,7 +20,13 @@ export const boostReviewActions: Record<
   [RequestBoostStatus.FAILED]: ['retry'],
 };
 
-export function getBoostTarget(media: Media, is4k: boolean) {
+export function getBoostTarget(
+  media: Pick<
+    Media,
+    'serviceId' | 'serviceId4k' | 'externalServiceId' | 'externalServiceId4k'
+  >,
+  is4k: boolean
+) {
   const serviceId = is4k ? media.serviceId4k : media.serviceId;
   const externalServiceId = is4k
     ? media.externalServiceId4k

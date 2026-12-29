@@ -1,9 +1,12 @@
+import Alert from '@app/components/Common/Alert';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
+import Modal from '@app/components/Common/Modal';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { Transition } from '@headlessui/react';
 import { BoltIcon, RocketLaunchIcon } from '@heroicons/react/24/solid';
 import { RequestBoostStatus } from '@server/constants/media';
 import type Media from '@server/entity/Media';
@@ -12,10 +15,11 @@ import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfa
 import {
   boostReviewActions,
   canBoostRequest,
+  getBoostTarget,
 } from '@server/lib/boostEligibility';
 import { hasBoostPermission } from '@server/lib/boostPermissions';
 import axios from 'axios';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import { twMerge } from 'tailwind-merge';
@@ -25,6 +29,10 @@ const messages = defineMessages('components.BoostButton', {
   superBoost: 'Super Boost',
   edition4k: '{name} (4K)',
   boostStatus: '{name} · {status}',
+  autoApproveNotice: '{name} will be approved automatically.',
+  pendingApprovalNotice: '{name} will need approval from a request manager.',
+  waitingForItemNotice:
+    'A request manager can approve {name} once the item is linked in Radarr or Sonarr.',
   waitingForItem: 'Waiting for item',
   applied: 'Applied',
   updateError: 'Could not update this boost. Refresh and try again.',
@@ -37,12 +45,14 @@ const boostButtons = [
   {
     isSuperBoost: false,
     permission: 'boost',
+    autoApprovePermission: 'autoApproveBoost',
     buttonType: 'warning',
     Icon: BoltIcon,
   },
   {
     isSuperBoost: true,
     permission: 'superBoost',
+    autoApprovePermission: 'autoApproveSuperBoost',
     buttonType: 'success',
     Icon: RocketLaunchIcon,
   },
@@ -64,7 +74,16 @@ const statusMessages = {
 
 interface BoostButtonProps {
   requests?: Pick<MediaRequest, 'id' | 'is4k' | 'status' | 'type'>[];
-  media?: Pick<Media, 'id' | 'status' | 'status4k'>;
+  media?: Pick<
+    Media,
+    | 'id'
+    | 'status'
+    | 'status4k'
+    | 'serviceId'
+    | 'serviceId4k'
+    | 'externalServiceId'
+    | 'externalServiceId4k'
+  >;
   buttonSize?: 'sm' | 'md';
   className?: string;
   compact?: boolean;
@@ -83,6 +102,10 @@ const BoostButton = ({
   const { user, hasPermission } = useUser();
   const { addToast } = useToasts();
   const [updating, setUpdating] = useState(false);
+  const [selection, setSelection] = useState<{
+    requestId: number;
+    isSuperBoost: boolean;
+  }>();
   const canReview = !!onReview && hasPermission(Permission.MANAGE_REQUESTS);
   const { data: boosts, mutate } = useSWR<RequestBoostResponse[]>(
     user && media && requests.length > 0
@@ -135,6 +158,12 @@ const BoostButton = ({
             hasBoostPermission(user, permission, request.type, is4k)
         )
       : [];
+    const selectedOption =
+      request && selection?.requestId === request.id
+        ? submitOptions.find(
+            (option) => option.isSuperBoost === selection.isSuperBoost
+          )
+        : undefined;
     const reviewRequest =
       canReview && boost
         ? editionRequests.find((entry) => entry.id === boost.requestId)
@@ -186,7 +215,7 @@ const BoostButton = ({
                   className="grow"
                   disabled={updating}
                   onClick={() =>
-                    update(`/api/v1/request/${request.id}/boost`, isSuperBoost)
+                    setSelection({ requestId: request.id, isSuperBoost })
                   }
                 >
                   <Icon aria-hidden="true" />
@@ -195,6 +224,41 @@ const BoostButton = ({
               )
             )}
           </div>
+        )}
+        {request && selectedOption && (
+          <Transition as={Fragment} appear show>
+            <Modal
+              title={label(selectedOption.isSuperBoost)}
+              okText={label(selectedOption.isSuperBoost)}
+              okButtonType={selectedOption.buttonType}
+              okDisabled={updating}
+              onCancel={() => setSelection(undefined)}
+              onOk={() => {
+                setSelection(undefined);
+                void update(
+                  `/api/v1/request/${request.id}/boost`,
+                  selectedOption.isSuperBoost
+                );
+              }}
+            >
+              <Alert
+                type="info"
+                title={intl.formatMessage(
+                  !getBoostTarget(media, is4k)
+                    ? messages.waitingForItemNotice
+                    : hasBoostPermission(
+                          user,
+                          selectedOption.autoApprovePermission,
+                          request.type,
+                          is4k
+                        )
+                      ? messages.autoApproveNotice
+                      : messages.pendingApprovalNotice,
+                  { name: label(selectedOption.isSuperBoost) }
+                )}
+              />
+            </Modal>
+          </Transition>
         )}
         {boost && reviewActions.length > 0 && (
           <div className="flex flex-wrap gap-2">

@@ -1,3 +1,4 @@
+import RemoveBoostButton from '@app/components/BoostButton/RemoveBoostButton';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
@@ -260,6 +261,12 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
             </Tooltip>
           </div>
         </div>
+        <RemoveBoostButton
+          className="mt-2"
+          mediaId={request.media.id}
+          requestId={request.id}
+          onRemove={onUpdate}
+        />
         {(request.seasons ?? []).length > 0 && (
           <div className="mt-2 flex flex-col text-sm">
             <div className="mb-1 font-medium">

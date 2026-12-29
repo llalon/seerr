@@ -236,11 +236,38 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
     }
     if (existingTags.includes(tag.id)) return;
 
+    await this.updateItemTags(resource, id, [tag.id], 'add');
+  }
+
+  protected async removeItemTags(
+    resource: 'movie' | 'series',
+    id: number,
+    existingTags: number[],
+    labels: string[]
+  ): Promise<void> {
+    const tags = (await this.getTags())
+      .filter(
+        (tag) => labels.includes(tag.label) && existingTags.includes(tag.id)
+      )
+      .map((tag) => tag.id);
+    if (tags.length) await this.updateItemTags(resource, id, tags, 'remove');
+  }
+
+  private async updateItemTags(
+    resource: 'movie' | 'series',
+    id: number,
+    tags: number[],
+    applyTags: 'add' | 'remove'
+  ): Promise<void> {
     const { data } = await this.axios.put<{ id: number; tags: number[] }[]>(
       `/${resource}/editor`,
-      { [`${resource}Ids`]: [id], tags: [tag.id], applyTags: 'add' }
+      { [`${resource}Ids`]: [id], tags, applyTags }
     );
-    if (!data.some((entry) => entry.id === id && entry.tags.includes(tag.id))) {
+    const item = data.find((entry) => entry.id === id);
+    if (
+      !item ||
+      !tags.every((tag) => item.tags.includes(tag) === (applyTags === 'add'))
+    ) {
       throw new Error(`${this.apiName} did not confirm the ${resource} tag.`);
     }
   }
