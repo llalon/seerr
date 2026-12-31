@@ -147,10 +147,14 @@ export async function applyRequestBoost(
       }
 
       let result = RequestBoostStatus.APPLIED;
+      let attemptedTarget: BoostTarget | undefined;
       try {
         if (!target || !canBoostRequest(boost.request, boost.media)) {
           throw new Error('The request is no longer eligible for a boost.');
         }
+        // Keep the previous cleanup target if eligibility changed before dispatch.
+        // Once an external write is attempted, retain its target even if confirmation fails.
+        attemptedTarget = target;
         await updateBoostTags(boost, target, {
           add: boostLabel(boost.isSuperBoost),
         });
@@ -168,7 +172,7 @@ export async function applyRequestBoost(
           status: RequestBoostStatus.APPROVED,
           isSuperBoost: boost.isSuperBoost,
         },
-        { status: result, ...target }
+        { status: result, ...attemptedTarget }
       );
     }
   );

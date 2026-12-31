@@ -6935,8 +6935,8 @@ paths:
                   $ref: '#/components/schemas/RequestBoost'
   /request/{requestId}/boost:
     post:
-      summary: Request a boost or upgrade a boost to Super Boost
-      description: Any user with the matching Boost or Super Boost permission can boost an approved request for unavailable media. Saving an auto-approved boost dispatches tagging asynchronously. Boosts for unlinked items remain pending for manual approval.
+      summary: Request, resubmit, or upgrade a boost
+      description: Any user with the matching Boost or Super Boost permission can boost an approved request for unavailable media. Saving an auto-approved boost dispatches tagging asynchronously. Boosts for unlinked items remain pending for manual approval. A declined boost may be resubmitted as either type, subject to the matching permission.
       tags: [request]
       parameters:
         - in: path
@@ -6958,7 +6958,7 @@ paths:
                   type: boolean
       responses:
         '200':
-          description: Boost upgraded
+          description: Boost upgraded or resubmitted
           content:
             application/json:
               schema:
@@ -6974,7 +6974,7 @@ paths:
         '404':
           description: Request not found
         '409':
-          description: The request cannot be boosted or a boost already exists
+          description: The request cannot be boosted or an active boost already exists
   /request/boost/{boostId}:
     delete:
       summary: Remove a Boost or Super Boost

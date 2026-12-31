@@ -1536,7 +1536,11 @@ describe('Request boosts', () => {
       1234,
       'super-boosted',
     ]);
-    const approvedAgain = await manager
+    await getRepository(User).update(series.requestedBy.id, {
+      permissions: Permission.MANAGE_REQUESTS,
+    });
+    const retryingManager = await loginAs('demo@seerr.dev', 'test1234');
+    const approvedAgain = await retryingManager
       .put(statusUrl)
       .send(approval)
       .expect(200);
@@ -1546,6 +1550,11 @@ describe('Request boosts', () => {
       RequestBoostStatus.APPLIED
     );
     assert.equal(applied.serviceId, 2);
+    const retried = await getRepository(RequestBoost).findOneOrFail({
+      where: { id: applied.id },
+      relations: { reviewedBy: true },
+    });
+    assert.equal(retried.reviewedBy?.id, series.requestedBy.id);
 
     const repeated = await manager.put(statusUrl).send(approval).expect(200);
     assert.equal(repeated.body.status, RequestBoostStatus.APPLIED);
@@ -1578,6 +1587,144 @@ describe('Request boosts', () => {
       owner.post(submit).send({ isSuperBoost: false }),
     ]);
     assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
+    assert.equal(await getRepository(RequestBoost).count(), 1);
+  });
+
+  it('allows declined boosts and Super Boosts to be resubmitted without allowing duplicates', async () => {
+    const original = await seedRequest(MediaRequestStatus.APPROVED);
+    const boosts = getRepository(RequestBoost);
+    await getRepository(User).update(original.requestedBy.id, {
+      boostPermissions:
+        BoostPermission.BOOST_MOVIE | BoostPermission.SUPER_BOOST_MOVIE,
+    });
+    const user = await loginAs('demo@seerr.dev', 'test1234');
+    const manager = await loginAs('admin@seerr.dev', 'test1234');
+    const submit = `/request/${original.id}/boost`;
+    const created = await user
+      .post(submit)
+      .send({ isSuperBoost: false })
+      .expect(201);
+    const review = `/request/boost/${created.body.id}/status`;
+    const decline = async (isSuperBoost: boolean) => {
+      const declined = await manager
+        .put(review)
+        .send({
+          isSuperBoost,
+          status: RequestBoostStatus.DECLINED,
+        })
+        .expect(200);
+      assert.equal(declined.body.status, RequestBoostStatus.DECLINED);
+      const record = await boosts.findOneOrFail({
+        where: { id: created.body.id },
+        relations: { reviewedBy: true },
+      });
+      assert.ok(record.reviewedBy);
+      assert.ok(record.reviewedAt);
+    };
+    await decline(false);
+
+    // Simultaneous retries must still result in a single active boost.
+    const attempts = await Promise.all([
+      user.post(submit).send({ isSuperBoost: false }),
+      user.post(submit).send({ isSuperBoost: false }),
+    ]);
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 409]);
+    const pending = await boosts.findOneOrFail({
+      where: { id: created.body.id },
+      relations: { reviewedBy: true, requestedBy: true },
+    });
+    assert.equal(pending.status, RequestBoostStatus.PENDING);
+    assert.equal(pending.reviewedBy, null);
+    assert.equal(pending.reviewedAt, null);
+    assert.equal(pending.requestedBy.id, original.requestedBy.id);
+    const queue = await manager
+      .get('/request?filter=pendingboosts')
+      .expect(200);
+    assert.deepEqual(
+      queue.body.results.map(({ id }: { id: number }) => id),
+      [original.id]
+    );
+
+    // A declined Super Boost can be submitted again as either type.
+    await decline(false);
+    const superBoost = await user
+      .post(submit)
+      .send({ isSuperBoost: true })
+      .expect(200);
+    assert.equal(superBoost.body.status, RequestBoostStatus.PENDING);
+    await decline(true);
+    const resubmitted = await user
+      .post(submit)
+      .send({ isSuperBoost: true })
+      .expect(200);
+    assert.equal(resubmitted.body.status, RequestBoostStatus.PENDING);
+    await user.post(submit).send({ isSuperBoost: true }).expect(409);
+    await decline(true);
+    const regular = await user
+      .post(submit)
+      .send({ isSuperBoost: false })
+      .expect(200);
+    assert.equal(regular.body.status, RequestBoostStatus.PENDING);
+    assert.equal(regular.body.isSuperBoost, false);
+    assert.equal(await boosts.count(), 1);
+    assert.equal(
+      (await getRepository(MediaRequest).findOneByOrFail({ id: original.id }))
+        .status,
+      MediaRequestStatus.APPROVED
+    );
+  });
+
+  it('applies the current auto-approval permission when resubmitting a declined 4K Super Boost', async (t) => {
+    const original = await seedPendingTvRequest(MediaRequestStatus.APPROVED, {
+      is4k: true,
+    });
+    configureSonarr([{ id: 2, is4k: true }]);
+    await getRepository(Media).update(original.media.id, {
+      tvdbId: 1234,
+      serviceId4k: 2,
+      externalServiceId4k: 70,
+    });
+    const tag = t.mock.method(
+      SonarrAPI.prototype,
+      'addSeriesTag',
+      async () => undefined
+    );
+    await getRepository(User).update(original.requestedBy.id, {
+      boostPermissions: BoostPermission.SUPER_BOOST_4K_TV,
+    });
+    const user = await loginAs('demo@seerr.dev', 'test1234');
+    const manager = await loginAs('admin@seerr.dev', 'test1234');
+    const submit = `/request/${original.id}/boost`;
+    const created = await user
+      .post(submit)
+      .send({ isSuperBoost: true })
+      .expect(201);
+    assert.equal(created.body.status, RequestBoostStatus.PENDING);
+    await manager
+      .put(`/request/boost/${created.body.id}/status`)
+      .send({
+        isSuperBoost: true,
+        status: RequestBoostStatus.DECLINED,
+      })
+      .expect(200);
+    assert.equal(tag.mock.callCount(), 0);
+    await getRepository(User).update(original.requestedBy.id, {
+      boostPermissions: BoostPermission.AUTO_APPROVE_SUPER_BOOST_4K_TV,
+    });
+    // Auto-approval alone does not authorize resubmission.
+    await user.post(submit).send({ isSuperBoost: true }).expect(403);
+    await getRepository(User).update(original.requestedBy.id, {
+      boostPermissions:
+        BoostPermission.SUPER_BOOST_4K_TV |
+        BoostPermission.AUTO_APPROVE_SUPER_BOOST_4K_TV,
+    });
+    const resubmitted = await user
+      .post(submit)
+      .send({ isSuperBoost: true })
+      .expect(200);
+    assert.equal(resubmitted.body.status, RequestBoostStatus.APPROVED);
+    await waitForBoostStatus(created.body.id, RequestBoostStatus.APPLIED);
+    assert.equal(tag.mock.callCount(), 1);
     assert.equal(await getRepository(RequestBoost).count(), 1);
   });
 
@@ -1760,6 +1907,55 @@ describe('Request boosts', () => {
     ]);
     assert.equal(await boosts.existsBy({ id: boost.id }), false);
     assert.ok(await getRepository(MediaRequest).existsBy({ id: series.id }));
+  });
+
+  it('preserves the recorded cleanup target when an approved upgrade is no longer eligible before dispatch', async (t) => {
+    const original = await seedRequest(MediaRequestStatus.APPROVED);
+    configureRadarr([{ id: 0 }, { id: 1 }]);
+    await getRepository(Media).update(original.media.id, {
+      status: MediaStatus.AVAILABLE,
+      serviceId: 1,
+      externalServiceId: 60,
+    });
+    const addTag = t.mock.method(
+      RadarrAPI.prototype,
+      'addMovieTag',
+      async () => undefined
+    );
+    const removeTags = t.mock.method(
+      RadarrAPI.prototype,
+      'removeMovieTags',
+      async () => undefined
+    );
+    // An upgraded boost can still have the original Boost tag on its prior target.
+    const boost = await getRepository(RequestBoost).save(
+      new RequestBoost({
+        media: original.media,
+        request: original,
+        requestedBy: original.requestedBy,
+        isSuperBoost: true,
+        status: RequestBoostStatus.APPROVED,
+        serviceId: 0,
+        externalServiceId: 50,
+      })
+    );
+    const failed = await waitForBoostStatus(
+      boost.id,
+      RequestBoostStatus.FAILED
+    );
+    assert.equal(addTag.mock.callCount(), 0);
+    assert.equal(failed.serviceId, 0);
+    assert.equal(failed.externalServiceId, 50);
+    const manager = await loginAs('admin@seerr.dev', 'test1234');
+    await manager
+      .delete(`/request/boost/${boost.id}`)
+      .query({ type: 'superBoost' })
+      .expect(204);
+    assert.deepEqual(removeTags.mock.calls[0].arguments, [
+      50,
+      original.media.tmdbId,
+      ['super-boosted', 'boosted'],
+    ]);
   });
 
   it('requires a matching 4K Super Boost grant and independently auto-approves it', async (t) => {

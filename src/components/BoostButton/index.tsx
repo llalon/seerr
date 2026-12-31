@@ -19,6 +19,7 @@ import type { BoostReviewStatus } from '@server/lib/boostEligibility';
 import {
   boostStatusUpdates,
   canBoostRequest,
+  canSubmitBoost,
   getBoostTarget,
 } from '@server/lib/boostEligibility';
 import axios from 'axios';
@@ -166,7 +167,7 @@ const BoostButton = ({
     const submitOptions = request
       ? boostButtons.filter(
           ({ isSuperBoost, permission }) =>
-            (!boost || (isSuperBoost && boost.canUpgrade)) &&
+            canSubmitBoost(isSuperBoost, boost) &&
             hasBoostPermission(permission, request.type, is4k)
         )
       : [];

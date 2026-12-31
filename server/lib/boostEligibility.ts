@@ -5,6 +5,7 @@ import {
 } from '@server/constants/media';
 import type Media from '@server/entity/Media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
+import type { RequestBoost } from '@server/entity/RequestBoost';
 
 export type BoostReviewStatus =
   | RequestBoostStatus.APPROVED
@@ -49,5 +50,17 @@ export function canBoostRequest(
     request.status === MediaRequestStatus.APPROVED &&
     status !== MediaStatus.AVAILABLE &&
     status !== MediaStatus.BLOCKLISTED
+  );
+}
+
+export function canSubmitBoost(
+  isSuperBoost: boolean,
+  existing?: Pick<RequestBoost, 'status' | 'isSuperBoost'> | null
+): boolean {
+  // A declined request does not block a new submission, just like media requests.
+  return (
+    !existing ||
+    existing.status === RequestBoostStatus.DECLINED ||
+    (isSuperBoost && !existing.isSuperBoost)
   );
 }

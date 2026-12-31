@@ -10,6 +10,7 @@ import type {
 import {
   boostStatusUpdates,
   canBoostRequest,
+  canSubmitBoost,
   getBoostTarget,
 } from '@server/lib/boostEligibility';
 import { Permission } from '@server/lib/permissions';
@@ -135,7 +136,7 @@ requestBoostRoutes.post<
             loadEagerRelations: false,
           });
         const existing = await findBoost();
-        if (existing && (!isSuperBoost || existing.isSuperBoost)) {
+        if (!canSubmitBoost(isSuperBoost, existing)) {
           return next({
             status: 409,
             message: 'A boost already exists for this title and quality.',
@@ -223,10 +224,9 @@ requestBoostRoutes.put<
           return res.json(summarizeBoost(boost));
         }
 
-        if (boost.status === RequestBoostStatus.PENDING) {
-          boost.reviewedBy = req.user ?? null;
-          boost.reviewedAt = new Date();
-        }
+        // As with a normal request retry, record the manager performing the action.
+        boost.reviewedBy = req.user ?? null;
+        boost.reviewedAt = new Date();
         boost.status = status;
         await boosts.save(boost);
         return res.json(summarizeBoost(boost));
