@@ -189,8 +189,10 @@ class SonarrAPI extends ServarrBase<{
     tvdbId: number | null | undefined,
     labels: string[]
   ): Promise<void> {
-    const series = await this.getSeriesById(id);
-    if (tvdbId == null || tvdbId <= 0 || series.tvdbId === tvdbId) {
+    const series = await this.getItemForTagRemoval(() =>
+      this.getSeriesById(id)
+    );
+    if (series && (tvdbId == null || tvdbId <= 0 || series.tvdbId === tvdbId)) {
       await this.removeItemTags('series', id, series.tags, labels);
     }
   }

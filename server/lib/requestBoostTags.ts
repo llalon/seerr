@@ -3,11 +3,10 @@ import SonarrAPI from '@server/api/servarr/sonarr';
 import { MediaType, RequestBoostStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import { RequestBoost } from '@server/entity/RequestBoost';
-import { getBoostTarget } from '@server/lib/boostEligibility';
+import { canBoostRequest, getBoostTarget } from '@server/lib/boostEligibility';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { mediaKey, mediaLock } from '@server/utils/requestLock';
-import { isAxiosError } from 'axios';
 
 type BoostTarget = NonNullable<ReturnType<typeof getBoostTarget>>;
 
@@ -85,16 +84,43 @@ export async function removeRequestBoostTags(
   }
   if (!labels.length) return;
 
-  try {
-    await updateBoostTags(boost, target, { remove: labels });
-  } catch (error) {
-    // A missing item has no tags left to remove. Other failures leave the boost retryable.
-    const cause = error instanceof Error ? error.cause : undefined;
-    if (!isAxiosError(cause) || cause.response?.status !== 404) throw error;
+  await updateBoostTags(boost, target, { remove: labels });
+}
+
+// Recover approvals whose asynchronous dispatch was interrupted using the
+// existing Radarr and Sonarr scans rather than a separate job.
+export async function reconcileApprovedRequestBoosts(
+  mediaType: MediaType,
+  scannedServiceIds: ReadonlySet<number>
+): Promise<void> {
+  if (!scannedServiceIds.size) return;
+
+  const boosts = await getRepository(RequestBoost).find({
+    where: { status: RequestBoostStatus.APPROVED, media: { mediaType } },
+    relations: { media: true },
+    loadEagerRelations: false,
+  });
+
+  for (const boost of boosts) {
+    const target = getBoostTarget(boost.media, boost.is4k);
+    if (!target || !scannedServiceIds.has(target.serviceId)) continue;
+
+    try {
+      await applyRequestBoost(boost.id, scannedServiceIds);
+    } catch (error) {
+      logger.error('Could not reconcile the approved boost', {
+        label: 'Request Boost',
+        boostId: boost.id,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 }
 
-export async function applyRequestBoost(id: number): Promise<void> {
+export async function applyRequestBoost(
+  id: number,
+  scannedServiceIds?: ReadonlySet<number>
+): Promise<void> {
   const boosts = getRepository(RequestBoost);
   const entry = await boosts.findOne({
     where: { id, status: RequestBoostStatus.APPROVED },
@@ -107,15 +133,24 @@ export async function applyRequestBoost(id: number): Promise<void> {
     async () => {
       const boost = await boosts.findOne({
         where: { id, status: RequestBoostStatus.APPROVED },
-        relations: { media: true },
+        relations: { media: true, request: true },
         loadEagerRelations: false,
       });
       if (!boost || boost.isSuperBoost !== entry.isSuperBoost) return;
       const target = getBoostTarget(boost.media, boost.is4k);
-      if (!target) return;
+      // The linked item may have changed while waiting for the media lock.
+      if (
+        scannedServiceIds &&
+        (!target || !scannedServiceIds.has(target.serviceId))
+      ) {
+        return;
+      }
 
       let result = RequestBoostStatus.APPLIED;
       try {
+        if (!target || !canBoostRequest(boost.request, boost.media)) {
+          throw new Error('The request is no longer eligible for a boost.');
+        }
         await updateBoostTags(boost, target, {
           add: boostLabel(boost.isSuperBoost),
         });

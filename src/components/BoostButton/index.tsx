@@ -10,14 +10,17 @@ import { BoltIcon, RocketLaunchIcon } from '@heroicons/react/24/solid';
 import { RequestBoostStatus } from '@server/constants/media';
 import type Media from '@server/entity/Media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
-import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfaces';
+import type {
+  RequestBoostBody,
+  RequestBoostResponse,
+  RequestBoostReviewBody,
+} from '@server/interfaces/api/requestInterfaces';
 import type { BoostReviewStatus } from '@server/lib/boostEligibility';
 import {
   boostStatusUpdates,
   canBoostRequest,
   getBoostTarget,
 } from '@server/lib/boostEligibility';
-import { hasBoostPermission } from '@server/lib/boostPermissions';
 import axios from 'axios';
 import { Fragment, useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -89,7 +92,7 @@ const BoostButton = ({
   onReview,
 }: BoostButtonProps) => {
   const intl = useIntl();
-  const { user, hasPermission } = useUser();
+  const { user, hasPermission, hasBoostPermission } = useUser();
   const { addToast } = useToasts();
   const [updating, setUpdating] = useState(false);
   const [selection, setSelection] = useState<{
@@ -112,11 +115,12 @@ const BoostButton = ({
   ) => {
     setUpdating(true);
     try {
-      const { data: boost } = await axios.request<RequestBoostResponse>({
-        url,
-        method: status === undefined ? 'POST' : 'PUT',
-        data: { isSuperBoost, status },
-      });
+      const body: RequestBoostBody | RequestBoostReviewBody =
+        status === undefined ? { isSuperBoost } : { isSuperBoost, status };
+      const { data: boost } =
+        status === undefined
+          ? await axios.post<RequestBoostResponse>(url, body)
+          : await axios.put<RequestBoostResponse>(url, body);
       await mutate(
         (current = []) => [
           ...current.filter((entry) => entry.id !== boost.id),
@@ -163,7 +167,7 @@ const BoostButton = ({
       ? boostButtons.filter(
           ({ isSuperBoost, permission }) =>
             (!boost || (isSuperBoost && boost.canUpgrade)) &&
-            hasBoostPermission(user, permission, request.type, is4k)
+            hasBoostPermission(permission, request.type, is4k)
         )
       : [];
     const selectedOption =
@@ -232,7 +236,6 @@ const BoostButton = ({
                   !getBoostTarget(media, is4k)
                     ? messages.waitingForItemNotice
                     : hasBoostPermission(
-                          user,
                           selectedOption.autoApprovePermission,
                           request.type,
                           is4k

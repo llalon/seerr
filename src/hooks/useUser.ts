@@ -1,4 +1,7 @@
+import type { MediaType } from '@server/constants/media';
 import { UserType } from '@server/constants/user';
+import type { BoostPermissionGroup } from '@server/lib/boostPermissions';
+import { hasBoostPermission } from '@server/lib/boostPermissions';
 import type { PermissionCheckOptions } from '@server/lib/permissions';
 import { hasPermission, Permission } from '@server/lib/permissions';
 import type { NotificationAgentKey } from '@server/lib/settings';
@@ -51,6 +54,11 @@ interface UserHookResponse {
     permission: Permission | Permission[],
     options?: PermissionCheckOptions
   ) => boolean;
+  hasBoostPermission: (
+    group: BoostPermissionGroup,
+    type: MediaType,
+    is4k: boolean
+  ) => boolean;
 }
 
 export const useUser = ({
@@ -88,6 +96,8 @@ export const useUser = ({
     loading: !data && !error,
     error,
     hasPermission: checkPermission,
+    hasBoostPermission: (group, type, is4k) =>
+      !!data && hasBoostPermission(data, group, type, is4k),
     revalidate,
   };
 };

@@ -151,8 +151,8 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
     tmdbId: number,
     labels: string[]
   ): Promise<void> {
-    const movie = await this.getMovie({ id });
-    if (movie.tmdbId === tmdbId) {
+    const movie = await this.getItemForTagRemoval(() => this.getMovie({ id }));
+    if (movie && movie.tmdbId === tmdbId) {
       await this.removeItemTags('movie', id, movie.tags, labels);
     }
   }

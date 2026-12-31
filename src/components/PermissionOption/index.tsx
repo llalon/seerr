@@ -7,7 +7,7 @@ import { hasPermission } from '@server/lib/permissions';
 export interface PermissionItem {
   id: string;
   name: string;
-  description?: string;
+  description: string;
   permission: Permission | BoostPermission;
   children?: PermissionItem[];
   requires?: PermissionRequirement[];
@@ -23,8 +23,7 @@ interface PermissionOptionProps {
   actingUser?: User;
   currentUser?: User;
   currentPermission: number;
-  boost?: boolean;
-  admin?: boolean;
+  boost?: { admin: boolean };
   parent?: PermissionItem;
   onUpdate: (newPermissions: number) => void;
 }
@@ -34,8 +33,7 @@ const PermissionOption = ({
   actingUser,
   currentUser,
   currentPermission,
-  boost = false,
-  admin = false,
+  boost,
   onUpdate,
   parent,
 }: PermissionOptionProps) => {
@@ -52,14 +50,18 @@ const PermissionOption = ({
 
   let disabled = false;
   const granted = (option.permission & currentPermission) !== 0;
-  let checked = granted;
+  // Boost permissions have their own bitmask, so regular permission overrides
+  // must never be evaluated against it.
+  let checked = boost
+    ? granted
+    : hasPermission(option.permission as Permission, currentPermission);
 
   if (
     // Permissions for user ID 1 (Plex server owner) cannot be changed
     (currentUser && currentUser.id === 1) ||
     // Admin permission automatically bypasses/grants all other permissions
     (boost
-      ? admin
+      ? boost.admin
       : option.permission !== Permission.ADMIN &&
         hasPermission(Permission.ADMIN, currentPermission)) ||
     // Manage Requests permission automatically grants all Auto-Approve permissions
@@ -69,7 +71,10 @@ const PermissionOption = ({
       ) &&
       hasPermission(Permission.MANAGE_REQUESTS, currentPermission)) ||
     // Selecting a parent permission automatically selects all children
-    (!!parent?.permission && (parent.permission & currentPermission) !== 0)
+    (!!parent?.permission &&
+      (boost
+        ? (parent.permission & currentPermission) !== 0
+        : hasPermission(parent.permission as Permission, currentPermission)))
   ) {
     disabled = true;
     checked = true;
@@ -127,8 +132,8 @@ const PermissionOption = ({
             onChange={() => {
               onUpdate(
                 granted
-                  ? currentPermission - option.permission
-                  : currentPermission + option.permission
+                  ? currentPermission & ~option.permission
+                  : currentPermission | option.permission
               );
             }}
             checked={checked}
@@ -138,11 +143,9 @@ const PermissionOption = ({
           <label htmlFor={option.id} className="block" aria-label={option.name}>
             <div className="flex flex-col">
               <span className="font-medium text-white">{option.name}</span>
-              {option.description && (
-                <span className="font-normal text-gray-400">
-                  {option.description}
-                </span>
-              )}
+              <span className="font-normal text-gray-400">
+                {option.description}
+              </span>
             </div>
           </label>
         </div>
@@ -153,8 +156,9 @@ const PermissionOption = ({
             option={child}
             currentPermission={currentPermission}
             boost={boost}
-            admin={admin}
-            onUpdate={(newPermission) => onUpdate(newPermission)}
+            actingUser={actingUser}
+            currentUser={currentUser}
+            onUpdate={onUpdate}
             parent={option}
           />
         </div>

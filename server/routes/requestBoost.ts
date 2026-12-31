@@ -2,13 +2,16 @@ import { RequestBoostStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { RequestBoost } from '@server/entity/RequestBoost';
-import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfaces';
+import type {
+  RequestBoostBody,
+  RequestBoostResponse,
+  RequestBoostReviewBody,
+} from '@server/interfaces/api/requestInterfaces';
 import {
   boostStatusUpdates,
   canBoostRequest,
   getBoostTarget,
 } from '@server/lib/boostEligibility';
-import { hasBoostPermission } from '@server/lib/boostPermissions';
 import { Permission } from '@server/lib/permissions';
 import { removeRequestBoostTags } from '@server/lib/requestBoostTags';
 import logger from '@server/logger';
@@ -20,7 +23,7 @@ import requestLock, {
 } from '@server/utils/requestLock';
 import { Router } from 'express';
 
-const routes = Router();
+const requestBoostRoutes = Router();
 const boostRelations = {
   media: true,
   request: true,
@@ -38,7 +41,7 @@ function summarizeBoost(boost: RequestBoost): RequestBoostResponse {
   };
 }
 
-routes.get('/boost', async (req, res, next) => {
+requestBoostRoutes.get('/boost', async (req, res, next) => {
   const mediaId = Number(req.query.mediaId);
   if (!Number.isSafeInteger(mediaId) || mediaId <= 0) {
     return next({ status: 400, message: 'A valid media ID is required.' });
@@ -56,10 +59,10 @@ routes.get('/boost', async (req, res, next) => {
   return res.json(boosts.map(summarizeBoost));
 });
 
-routes.post<
+requestBoostRoutes.post<
   { requestId: string },
   RequestBoostResponse,
-  { isSuperBoost: boolean }
+  RequestBoostBody
 >('/:requestId/boost', async (req, res, next) => {
   const requestId = Number(req.params.requestId);
   if (!Number.isSafeInteger(requestId) || requestId <= 0) {
@@ -82,8 +85,7 @@ routes.post<
       return next({ status: 404, message: 'Request not found.' });
     }
     if (
-      !hasBoostPermission(
-        user,
+      !user.hasBoostPermission(
         isSuperBoost ? 'superBoost' : 'boost',
         request.type,
         request.is4k
@@ -115,8 +117,7 @@ routes.post<
 
         const autoApprove =
           !!getBoostTarget(media, is4k) &&
-          hasBoostPermission(
-            user,
+          user.hasBoostPermission(
             isSuperBoost ? 'autoApproveSuperBoost' : 'autoApproveBoost',
             request.type,
             is4k
@@ -165,10 +166,10 @@ routes.post<
   });
 });
 
-routes.put<
+requestBoostRoutes.put<
   { boostId: string },
   RequestBoostResponse,
-  { status: number; isSuperBoost: boolean }
+  RequestBoostReviewBody
 >(
   '/boost/:boostId/status',
   isAuthenticated(Permission.MANAGE_REQUESTS),
@@ -234,7 +235,7 @@ routes.put<
   }
 );
 
-routes.delete(
+requestBoostRoutes.delete(
   '/boost/:boostId',
   isAuthenticated(Permission.MANAGE_REQUESTS),
   async (req, res, next) => {
@@ -286,4 +287,4 @@ routes.delete(
   }
 );
 
-export default routes;
+export default requestBoostRoutes;

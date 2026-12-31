@@ -1,9 +1,14 @@
-import { MediaStatus, MediaType } from '@server/constants/media';
+import {
+  MediaStatus,
+  MediaType,
+  RequestBoostStatus,
+} from '@server/constants/media';
 import type Media from '@server/entity/Media';
 import type { DownloadingItem } from '@server/lib/downloadtracker';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  boostRefreshInterval,
   getRequestDownloadStatus,
   mediaRefreshInterval,
 } from './refreshIntervalHelper';
@@ -221,6 +226,46 @@ describe('mediaRefreshInterval', () => {
         15000
       ),
       15000
+    );
+  });
+});
+
+describe('boostRefreshInterval', () => {
+  it('polls pending and waiting boosts at the normal media refresh interval', () => {
+    assert.equal(
+      boostRefreshInterval([
+        { status: RequestBoostStatus.PENDING, waitingForItem: false },
+      ]),
+      15000
+    );
+    assert.equal(
+      boostRefreshInterval([
+        { status: RequestBoostStatus.APPROVED, waitingForItem: true },
+      ]),
+      15000
+    );
+  });
+
+  it('polls an approved linked boost promptly until dispatch completes', () => {
+    assert.equal(
+      boostRefreshInterval([
+        { status: RequestBoostStatus.PENDING, waitingForItem: true },
+        { status: RequestBoostStatus.APPROVED, waitingForItem: false },
+      ]),
+      2000
+    );
+  });
+
+  it('stops polling when every boost is in a terminal state', () => {
+    assert.equal(boostRefreshInterval(undefined), 0);
+    assert.equal(boostRefreshInterval([]), 0);
+    assert.equal(
+      boostRefreshInterval([
+        { status: RequestBoostStatus.APPLIED, waitingForItem: false },
+        { status: RequestBoostStatus.DECLINED, waitingForItem: false },
+        { status: RequestBoostStatus.FAILED, waitingForItem: false },
+      ]),
+      0
     );
   });
 });

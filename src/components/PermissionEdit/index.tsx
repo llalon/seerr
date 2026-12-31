@@ -439,8 +439,8 @@ export const PermissionEdit = ({
         <PermissionOption
           key={option.id}
           option={option}
-          boost
-          admin={hasPermission(Permission.ADMIN, currentPermission)}
+          boost={{ admin: hasPermission(Permission.ADMIN, currentPermission) }}
+          actingUser={actingUser}
           currentUser={currentUser}
           currentPermission={boostPermissions}
           onUpdate={onUpdateBoost}

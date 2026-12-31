@@ -55,7 +55,7 @@ const RemoveBoostButton = ({
       addToast(intl.formatMessage(messages.removeError), {
         appearance: 'error',
       });
-      await mutate();
+      await mutate().catch(() => undefined);
     } finally {
       setRemoving(false);
     }

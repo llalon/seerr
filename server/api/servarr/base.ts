@@ -2,6 +2,7 @@ import ExternalAPI from '@server/api/externalapi';
 import type { AvailableCacheIds } from '@server/lib/cache';
 import cacheManager from '@server/lib/cache';
 import { getSettings, type DVRSettings } from '@server/lib/settings';
+import { isAxiosError } from 'axios';
 
 export interface SystemStatus {
   version: string;
@@ -239,6 +240,16 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
     await this.updateItemTags(resource, id, [tag.id], 'add');
   }
 
+  // Only a missing item is safe to ignore, not a missing tag/editor endpoint.
+  protected async getItemForTagRemoval<T>(getItem: () => Promise<T>) {
+    try {
+      return await getItem();
+    } catch (error) {
+      const cause = error instanceof Error ? error.cause : undefined;
+      if (!isAxiosError(cause) || cause.response?.status !== 404) throw error;
+    }
+  }
+
   protected async removeItemTags(
     resource: 'movie' | 'series',
     id: number,
@@ -259,16 +270,23 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
     tags: number[],
     applyTags: 'add' | 'remove'
   ): Promise<void> {
-    const { data } = await this.axios.put<{ id: number; tags: number[] }[]>(
-      `/${resource}/editor`,
-      { [`${resource}Ids`]: [id], tags, applyTags }
-    );
-    const item = data.find((entry) => entry.id === id);
-    if (
-      !item ||
-      !tags.every((tag) => item.tags.includes(tag) === (applyTags === 'add'))
-    ) {
-      throw new Error(`${this.apiName} did not confirm the ${resource} tag.`);
+    try {
+      const { data } = await this.axios.put<{ id: number; tags: number[] }[]>(
+        `/${resource}/editor`,
+        { [`${resource}Ids`]: [id], tags, applyTags }
+      );
+      const item = data.find((entry) => entry.id === id);
+      if (
+        !item ||
+        !tags.every((tag) => item.tags.includes(tag) === (applyTags === 'add'))
+      ) {
+        throw new Error(`${this.apiName} did not confirm the ${resource} tag.`);
+      }
+    } catch (e) {
+      throw new Error(
+        `[${this.apiName}] Failed to update ${resource} tags: ${e.message}`,
+        { cause: e }
+      );
     }
   }
 
