@@ -1457,11 +1457,7 @@ describe('Request boosts', () => {
       .expect(201);
     assert.equal(autoApproved.body.status, RequestBoostStatus.APPROVED);
     await waitForBoostStatus(autoApproved.body.id, RequestBoostStatus.APPLIED);
-    assert.deepEqual(seriesTag.mock.calls[0].arguments, [
-      70,
-      1234,
-      'super-boosted',
-    ]);
+    assert.deepEqual(seriesTag.mock.calls[0].arguments, [70, 'super-boosted']);
   });
 
   for (const resource of ['movie', 'series'] as const) {
@@ -1505,7 +1501,7 @@ describe('Request boosts', () => {
                 data: {
                   id: externalId,
                   tmdbId: original.media.tmdbId,
-                  tvdbId,
+                  tvdbId: resource === 'series' ? tvdbId + 1 : tvdbId,
                   tags: [2],
                 },
               };
@@ -1646,11 +1642,7 @@ describe('Request boosts', () => {
       movie.media.tmdbId,
       'boosted',
     ]);
-    assert.deepEqual(seriesTag.mock.calls[0].arguments, [
-      70,
-      1234,
-      'super-boosted',
-    ]);
+    assert.deepEqual(seriesTag.mock.calls[0].arguments, [70, 'super-boosted']);
     await getRepository(User).update(series.requestedBy.id, {
       permissions: Permission.MANAGE_REQUESTS,
     });
@@ -2017,7 +2009,6 @@ describe('Request boosts', () => {
       .expect(204);
     assert.deepEqual(removeTags.mock.calls[0].arguments, [
       70,
-      1234,
       ['super-boosted', 'boosted'],
     ]);
     assert.equal(await boosts.existsBy({ id: boost.id }), false);

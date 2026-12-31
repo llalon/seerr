@@ -39,10 +39,9 @@ async function updateBoostTags(
     url: SonarrAPI.buildUrl(server, '/api/v3'),
     apiKey: server.apiKey,
   });
-  const { tvdbId } = boost.media;
   return 'add' in change
-    ? api.addSeriesTag(externalServiceId, tvdbId, change.add)
-    : api.removeSeriesTags(externalServiceId, tvdbId, change.remove);
+    ? api.addSeriesTag(externalServiceId, change.add)
+    : api.removeSeriesTags(externalServiceId, change.remove);
 }
 
 function getRemovalTarget(boost: RequestBoost): BoostTarget | undefined {

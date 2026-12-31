@@ -172,27 +172,16 @@ class SonarrAPI extends ServarrBase<{
     }
   }
 
-  public async addSeriesTag(
-    id: number,
-    tvdbId: number | null | undefined,
-    label: string
-  ): Promise<void> {
+  public async addSeriesTag(id: number, label: string): Promise<void> {
     const series = await this.getSeriesById(id);
-    if (tvdbId != null && tvdbId > 0 && series.tvdbId !== tvdbId) {
-      throw new Error('The linked Sonarr series does not match the request.');
-    }
     await this.appendTag('series', id, series.tags, label);
   }
 
-  public async removeSeriesTags(
-    id: number,
-    tvdbId: number | null | undefined,
-    labels: string[]
-  ): Promise<void> {
+  public async removeSeriesTags(id: number, labels: string[]): Promise<void> {
     const series = await this.getItemForTagRemoval(() =>
       this.getSeriesById(id)
     );
-    if (series && (tvdbId == null || tvdbId <= 0 || series.tvdbId === tvdbId)) {
+    if (series) {
       await this.removeItemTags('series', id, series.tags, labels);
     }
   }

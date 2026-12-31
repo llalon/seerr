@@ -345,7 +345,7 @@ describe('Sonarr Scanner', () => {
     ];
 
     await runWithMockTimers(() => sonarrScanner.run());
-    assert.deepEqual(addTag.mock.calls[0].arguments, [1, 550, 'super-boosted']);
+    assert.deepEqual(addTag.mock.calls[0].arguments, [1, 'super-boosted']);
     assert.equal(
       (await boosts.findOneByOrFail({ id: boost.id })).status,
       RequestBoostStatus.APPLIED

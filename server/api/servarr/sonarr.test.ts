@@ -32,7 +32,7 @@ it('adds a Super Boost tag through the Sonarr editor and requires confirmation',
     data: [{ id: 7, tags: [2, 9] }],
   }));
 
-  await sonarr.addSeriesTag(7, 1234, 'super-boosted');
+  await sonarr.addSeriesTag(7, 'super-boosted');
   assert.deepEqual(put.mock.calls[0].arguments, [
     '/series/editor',
     { seriesIds: [7], tags: [9], applyTags: 'add' },
@@ -40,9 +40,30 @@ it('adds a Super Boost tag through the Sonarr editor and requires confirmation',
 
   put.mock.mockImplementationOnce(async () => ({ data: [] }));
   await assert.rejects(
-    () => sonarr.addSeriesTag(7, 1234, 'super-boosted'),
+    () => sonarr.addSeriesTag(7, 'super-boosted'),
     /did not confirm/
   );
+});
+
+it('removes only boost tags from the linked Sonarr series', async (t) => {
+  const sonarr = buildSonarr();
+  t.mock.method(sonarr, 'getSeriesById', async () => ({
+    id: 7,
+    tags: [2, 9],
+  }));
+  t.mock.method(sonarr, 'getTags', async () => [
+    { id: 2, label: 'requester' },
+    { id: 9, label: 'boosted' },
+  ]);
+  const put = t.mock.method(getAxios(sonarr), 'put', async () => ({
+    data: [{ id: 7, tags: [2] }],
+  }));
+
+  await sonarr.removeSeriesTags(7, ['boosted']);
+  assert.deepEqual(put.mock.calls[0].arguments, [
+    '/series/editor',
+    { seriesIds: [7], tags: [9], applyTags: 'remove' },
+  ]);
 });
 
 describe('SonarrAPI removeSeries', () => {
