@@ -6,6 +6,14 @@ export enum MediaRequestStatus {
   COMPLETED,
 }
 
+export enum RequestBoostStatus {
+  PENDING = 1,
+  APPROVED,
+  DECLINED,
+  APPLIED,
+  FAILED,
+}
+
 export enum MediaType {
   MOVIE = 'movie',
   TV = 'tv',

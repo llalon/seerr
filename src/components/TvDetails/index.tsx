@@ -5,6 +5,8 @@ import RTRotten from '@app/assets/rt_rotten.svg';
 import Spinner from '@app/assets/spinner.svg';
 import TmdbLogo from '@app/assets/tmdb_logo.svg';
 import BlocklistModal from '@app/components/BlocklistModal';
+import BoostButton from '@app/components/BoostButton';
+import BoostStatusBadge from '@app/components/BoostButton/BoostStatusBadge';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
@@ -501,6 +503,9 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
   const showHideButton = hasPermission([Permission.MANAGE_BLOCKLIST], {
     type: 'or',
   });
+  const boostMediaId = data.mediaInfo?.requests?.length
+    ? data.mediaInfo.id
+    : undefined;
 
   return (
     <div
@@ -588,7 +593,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
           />
         </div>
         <div className="media-title">
-          <div className="media-status">
+          <div className="mb-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 xl:justify-start">
             <StatusBadge
               status={data.mediaInfo?.status}
               downloadItem={data.mediaInfo?.downloadStatus}
@@ -599,6 +604,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
               plexUrl={plexUrl}
               serviceUrl={data.mediaInfo?.serviceUrl}
             />
+            <BoostStatusBadge mediaId={boostMediaId} />
             {settings.currentSettings.series4kEnabled &&
               hasPermission(
                 [
@@ -624,6 +630,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                   serviceUrl={data.mediaInfo?.serviceUrl4k}
                 />
               )}
+            <BoostStatusBadge mediaId={boostMediaId} is4k />
           </div>
           <h1 data-testid="media-title">
             {data.name}{' '}
@@ -711,6 +718,11 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
             media={data?.mediaInfo}
             isShowComplete={isComplete}
             is4kShowComplete={is4kComplete}
+          />
+          <BoostButton
+            requests={data.mediaInfo?.requests}
+            media={data.mediaInfo}
+            className="ml-2 first:ml-0"
           />
           {(data.mediaInfo?.status === MediaStatus.AVAILABLE ||
             data.mediaInfo?.status === MediaStatus.PARTIALLY_AVAILABLE ||

@@ -3,6 +3,8 @@ import { UserType } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
 import { Watchlist } from '@server/entity/Watchlist';
 import type { QuotaResponse } from '@server/interfaces/api/userInterfaces';
+import type { BoostPermissionGroup } from '@server/lib/boostPermissions';
+import { hasBoostPermission } from '@server/lib/boostPermissions';
 import PreparedEmail from '@server/lib/email';
 import type { PermissionCheckOptions } from '@server/lib/permissions';
 import { Permission, hasPermission } from '@server/lib/permissions';
@@ -111,6 +113,9 @@ export class User {
   @Column({ type: 'integer', default: 0 })
   public permissions = 0;
 
+  @Column({ type: 'integer', default: 0 })
+  public boostPermissions = 0;
+
   @Column()
   public avatar: string;
 
@@ -203,6 +208,14 @@ export class User {
     options?: PermissionCheckOptions
   ): boolean {
     return !!hasPermission(permissions, this.permissions, options);
+  }
+
+  public hasBoostPermission(
+    group: BoostPermissionGroup,
+    type: MediaType,
+    is4k: boolean
+  ): boolean {
+    return hasBoostPermission(this, group, type, is4k);
   }
 
   public passwordMatch(password: string): Promise<boolean> {

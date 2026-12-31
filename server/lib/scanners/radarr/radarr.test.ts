@@ -4,10 +4,12 @@ import {
   MediaRequestStatus,
   MediaStatus,
   MediaType,
+  RequestBoostStatus,
 } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import MediaRequest from '@server/entity/MediaRequest';
+import { RequestBoost } from '@server/entity/RequestBoost';
 import { User } from '@server/entity/User';
 import { radarrScanner } from '@server/lib/scanners/radarr';
 import type { RadarrSettings } from '@server/lib/settings';
@@ -89,6 +91,66 @@ describe('Radarr Scanner', () => {
   beforeEach(() => {
     getMoviesImpl = async () => [];
     getLibraryMoviesByTmdbIdImpl = async () => [];
+  });
+
+  it('recovers interrupted boost approvals only on a successful scan', async (t) => {
+    const requestedBy = await getRepository(User).findOneOrFail({
+      where: { id: 1 },
+    });
+    getSettings().radarr = [];
+    getSettings().sonarr = [];
+    const media = await getRepository(Media).save(
+      new Media({
+        tmdbId: 550,
+        mediaType: MediaType.MOVIE,
+        status: MediaStatus.PROCESSING,
+        serviceId: 0,
+        externalServiceId: 1,
+      })
+    );
+    const request = await getRepository(MediaRequest).save(
+      new MediaRequest({
+        type: MediaType.MOVIE,
+        status: MediaRequestStatus.APPROVED,
+        media,
+        requestedBy,
+        is4k: false,
+      })
+    );
+    const boosts = getRepository(RequestBoost);
+    const boost = await boosts.save(
+      new RequestBoost({ media, request, requestedBy })
+    );
+    // Simulate a committed approval whose dispatch never ran.
+    await boosts.update(boost.id, { status: RequestBoostStatus.APPROVED });
+    const addTag = t.mock.method(
+      RadarrAPI.prototype,
+      'addMovieTag',
+      async () => undefined
+    );
+
+    configureRadarr([{ syncEnabled: false }]);
+    await runWithMockTimers(() => radarrScanner.run());
+    assert.equal(addTag.mock.callCount(), 0);
+    assert.equal(
+      (await boosts.findOneByOrFail({ id: boost.id })).status,
+      RequestBoostStatus.APPROVED
+    );
+
+    configureRadarr();
+    await runWithMockTimers(() => radarrScanner.run());
+    assert.equal(addTag.mock.callCount(), 0);
+
+    getMoviesImpl = async () => [fakeRadarrMovie({ hasFile: false })];
+    await runWithMockTimers(() => radarrScanner.run());
+    assert.deepEqual(addTag.mock.calls[0].arguments, [1, 550, 'boosted']);
+    assert.equal(
+      (await boosts.findOneByOrFail({ id: boost.id })).status,
+      RequestBoostStatus.APPLIED
+    );
+
+    await runWithMockTimers(() => radarrScanner.run());
+    assert.equal(addTag.mock.callCount(), 1);
   });
 
   describe('unmonitored movie handling', () => {

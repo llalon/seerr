@@ -35,6 +35,7 @@ const BulkEditModal = ({
   const intl = useIntl();
   const { addToast } = useToasts();
   const [currentPermission, setCurrentPermission] = useState(0);
+  const [boostPermissions, setBoostPermissions] = useState<number>();
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -49,6 +50,7 @@ const BulkEditModal = ({
       const { data: updated } = await axios.put<User[]>(`/api/v1/user`, {
         ids: selectedUserIds,
         permissions: currentPermission,
+        boostPermissions,
       });
       if (onComplete) {
         onComplete(updated);
@@ -70,6 +72,16 @@ const BulkEditModal = ({
   useEffect(() => {
     if (users) {
       const selectedUsers = users.filter((u) => selectedUserIds.includes(u.id));
+      const firstUser = selectedUsers[0];
+      if (!firstUser) return;
+      const firstBoostPermissions = firstUser.boostPermissions ?? 0;
+      setBoostPermissions(
+        selectedUsers.every(
+          (user) => (user.boostPermissions ?? 0) === firstBoostPermissions
+        )
+          ? firstBoostPermissions
+          : undefined
+      );
       const { permissions: allPermissionsEqual } = selectedUsers.reduce(
         ({ permissions: aPerms }, { permissions: bPerms }) => {
           return {
@@ -79,7 +91,7 @@ const BulkEditModal = ({
                 : NaN,
           };
         },
-        { permissions: selectedUsers[0].permissions }
+        { permissions: firstUser.permissions }
       );
       if (allPermissionsEqual) {
         setCurrentPermission(allPermissionsEqual);
@@ -101,7 +113,9 @@ const BulkEditModal = ({
         <PermissionEdit
           actingUser={currentUser}
           currentPermission={currentPermission}
+          boostPermissions={boostPermissions ?? 0}
           onUpdate={(newPermission) => setCurrentPermission(newPermission)}
+          onUpdateBoost={setBoostPermissions}
         />
       </div>
     </Modal>

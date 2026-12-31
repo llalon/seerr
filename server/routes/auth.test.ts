@@ -7,6 +7,7 @@ import { MediaServerType } from '@server/constants/server';
 import { UserType } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
+import { BoostPermission } from '@server/lib/boostPermissions';
 import PreparedEmail from '@server/lib/email';
 import ImageProxy from '@server/lib/imageproxy';
 import { getSettings } from '@server/lib/settings';
@@ -499,10 +500,15 @@ describe('POST /auth/jellyfin/quickconnect/authenticate', () => {
     assert.strictEqual(authenticateQCMock.mock.callCount(), 0);
   });
 
-  it('applies default permissions to newly created users', async () => {
+  it('applies default request and boost permissions to newly created users', async (t) => {
     const settings = getSettings();
+    const originalBoostPermissions = settings.main.defaultBoostPermissions;
+    t.after(() => {
+      settings.main.defaultBoostPermissions = originalBoostPermissions;
+    });
     settings.main.newPlexLogin = true;
     settings.main.defaultPermissions = 32;
+    settings.main.defaultBoostPermissions = BoostPermission.SUPER_BOOST_4K_TV;
 
     authenticateQCMock.mock.mockImplementation(async () => ({
       User: {
@@ -525,6 +531,10 @@ describe('POST /auth/jellyfin/quickconnect/authenticate', () => {
       where: { jellyfinUserId: 'jf-perms-test-user' },
     });
     assert.strictEqual(user.permissions, 32);
+    assert.strictEqual(
+      user.boostPermissions,
+      BoostPermission.SUPER_BOOST_4K_TV
+    );
   });
 
   it('returns 403 when newPlexLogin is disabled and user does not exist', async () => {

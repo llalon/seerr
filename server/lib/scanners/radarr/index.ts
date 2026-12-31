@@ -3,6 +3,7 @@ import RadarrAPI from '@server/api/servarr/radarr';
 import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
+import { reconcileApprovedRequestBoosts } from '@server/lib/requestBoostTags';
 import type {
   RunnableScanner,
   StatusBase,
@@ -52,6 +53,7 @@ class RadarrScanner
   public async run(): Promise<void> {
     const settings = getSettings();
     const sessionId = this.startRun();
+    const scannedServiceIds = new Set<number>();
     this.scannedTmdbIds.clear();
     this.scanned4kTmdbIds.clear();
     this.processingTmdbIds.clear();
@@ -105,6 +107,9 @@ class RadarrScanner
           }
 
           await this.loop(this.processRadarrMovie.bind(this), { sessionId });
+          if (this.items.length > 0) {
+            scannedServiceIds.add(server.id);
+          }
         } else {
           this.log(`Sync not enabled. Skipping Radarr server: ${server.name}`);
         }
@@ -145,6 +150,7 @@ class RadarrScanner
       });
 
       await this.cleanupOrphanedMovies();
+      await reconcileApprovedRequestBoosts(MediaType.MOVIE, scannedServiceIds);
       this.log('Radarr scan complete', 'info');
     } catch (e) {
       this.log('Scan interrupted', 'error', { errorMessage: e.message });

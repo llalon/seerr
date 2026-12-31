@@ -1,3 +1,4 @@
+import type { Tag } from '@server/api/servarr/base';
 import type { AddSeriesOptions } from '@server/api/servarr/sonarr';
 import SonarrAPI from '@server/api/servarr/sonarr';
 import TheMovieDb from '@server/api/themoviedb';
@@ -198,6 +199,27 @@ describe('MediaRequestSubscriber', () => {
   beforeEach(() => {
     addSeriesOptions = null;
     getTvShowImpl = async () => fakeTmdbShow(1050, [ANIME_KEYWORD_ID]);
+  });
+
+  it('reuses legacy requester tags alongside configured Sonarr tags', async (t) => {
+    configureSonarr({ tagRequests: true, tags: [2] });
+    getTvShowImpl = async () => fakeTmdbShow(1050);
+    const request = await seedApprovedTvRequest();
+    const { id } = request.requestedBy;
+    const find = t.mock.method(
+      SonarrAPI.prototype,
+      'getOrCreateTag',
+      async (_label: string, findTag: (tags: Tag[]) => Tag | undefined) => {
+        return findTag([
+          { id: 3, label: `${id}-new-name` },
+          { id: 4, label: `${id} - old name` },
+        ]);
+      }
+    );
+
+    await sendToSonarr(request);
+    assert.equal(find.mock.callCount(), 1);
+    assert.deepEqual(addSeriesOptions?.tags, [2, 4]);
   });
 
   describe('sonarr anime routing', () => {

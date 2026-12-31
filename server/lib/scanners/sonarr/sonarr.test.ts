@@ -9,10 +9,12 @@ import {
   MediaRequestStatus,
   MediaStatus,
   MediaType,
+  RequestBoostStatus,
 } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import MediaRequest from '@server/entity/MediaRequest';
+import { RequestBoost } from '@server/entity/RequestBoost';
 import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
@@ -306,6 +308,51 @@ describe('Sonarr Scanner', () => {
     getLibrarySeriesByTvdbIdImpl = async () => [];
     getShowByTvdbIdImpl = async () => fakeTmdbShow(1);
     getTvShowImpl = async () => fakeTmdbShow(1);
+  });
+
+  it('recovers an interrupted Super Boost approval after linking the series', async (t) => {
+    const request = await seedShowRequest(
+      1050,
+      550,
+      MediaStatus.PROCESSING,
+      [MediaStatus.PROCESSING],
+      [1]
+    );
+    const boosts = getRepository(RequestBoost);
+    const boost = await boosts.save(
+      new RequestBoost({
+        media: request.media,
+        request,
+        requestedBy: request.requestedBy,
+        isSuperBoost: true,
+      })
+    );
+    // Simulate a committed approval whose dispatch never ran.
+    await boosts.update(boost.id, { status: RequestBoostStatus.APPROVED });
+    const addTag = t.mock.method(
+      SonarrAPI.prototype,
+      'addSeriesTag',
+      async () => undefined
+    );
+
+    configureSonarr();
+    getTvShowImpl = async () => fakeTmdbShow(1050);
+    getSeriesImpl = async () => [
+      fakeSonarrSeries({
+        tvdbId: 550,
+        seasons: [sonarrSeason(1, true, 0)],
+      }),
+    ];
+
+    await runWithMockTimers(() => sonarrScanner.run());
+    assert.deepEqual(addTag.mock.calls[0].arguments, [1, 'super-boosted']);
+    assert.equal(
+      (await boosts.findOneByOrFail({ id: boost.id })).status,
+      RequestBoostStatus.APPLIED
+    );
+
+    await runWithMockTimers(() => sonarrScanner.run());
+    assert.equal(addTag.mock.callCount(), 1);
   });
 
   describe('orphaned show cleanup', () => {

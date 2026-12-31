@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 
 import type { AxiosInstance } from 'axios';
+import { AxiosError } from 'axios';
 
 import type { RadarrMovieOptions } from '@server/api/servarr/radarr';
 import RadarrAPI from '@server/api/servarr/radarr';
@@ -13,6 +14,100 @@ function buildRadarr(): RadarrAPI {
 function getAxios(radarr: RadarrAPI): AxiosInstance {
   return (radarr as unknown as { axios: AxiosInstance }).axios;
 }
+
+it('adds a boost tag through the Radarr editor and skips an already tagged movie', async (t) => {
+  const radarr = buildRadarr();
+  const existingTags = [2];
+  t.mock.method(radarr, 'getMovie', async () => ({
+    id: 7,
+    tmdbId: 550,
+    tags: existingTags,
+  }));
+  const tags: { id: number; label: string }[] = [];
+  t.mock.method(radarr, 'getTags', async () => tags);
+  const createTag = t.mock.method(radarr, 'createTag', async () => {
+    const tag = { id: 9, label: 'boosted' };
+    tags.push(tag);
+    return tag;
+  });
+  const put = t.mock.method(getAxios(radarr), 'put', async () => ({
+    data: [{ id: 7, tags: [2, 9] }],
+  }));
+
+  await radarr.addMovieTag(7, 550, 'boosted');
+  assert.deepEqual(put.mock.calls[0].arguments, [
+    '/movie/editor',
+    { movieIds: [7], tags: [9], applyTags: 'add' },
+  ]);
+
+  existingTags.push(9);
+  await radarr.addMovieTag(7, 550, 'boosted');
+  assert.equal(createTag.mock.callCount(), 1);
+  assert.deepEqual(createTag.mock.calls[0].arguments, [{ label: 'boosted' }]);
+  assert.equal(put.mock.callCount(), 1);
+  await assert.rejects(
+    () => radarr.addMovieTag(7, 555, 'boosted'),
+    /does not match/
+  );
+});
+
+it('removes only the selected item tags and skips an already removed tag', async (t) => {
+  const radarr = buildRadarr();
+  const existingTags = [2, 9];
+  t.mock.method(radarr, 'getMovie', async () => ({
+    id: 7,
+    tmdbId: 550,
+    tags: existingTags,
+  }));
+  t.mock.method(radarr, 'getTags', async () => [
+    { id: 2, label: 'keep' },
+    { id: 9, label: 'boosted' },
+  ]);
+  const put = t.mock.method(getAxios(radarr), 'put', async () => ({
+    data: [{ id: 7, tags: [2] }],
+  }));
+  await radarr.removeMovieTags(7, 550, ['boosted', 'super-boosted']);
+  assert.deepEqual(put.mock.calls[0].arguments, [
+    '/movie/editor',
+    { movieIds: [7], tags: [9], applyTags: 'remove' },
+  ]);
+  put.mock.mockImplementationOnce(async () => ({
+    data: [{ id: 7, tags: [2, 9] }],
+  }));
+  await assert.rejects(
+    () => radarr.removeMovieTags(7, 550, ['boosted']),
+    /did not confirm/
+  );
+  existingTags.pop();
+  await radarr.removeMovieTags(7, 550, ['boosted']);
+  assert.equal(put.mock.callCount(), 2);
+});
+
+it('only ignores a missing movie when removing boost tags, not a missing editor', async (t) => {
+  const radarr = buildRadarr();
+  const notFound = new AxiosError('Not found');
+  Object.assign(notFound, { response: { status: 404 } });
+  const get = t.mock.method(getAxios(radarr), 'get', async () => {
+    throw notFound;
+  });
+  const put = t.mock.method(getAxios(radarr), 'put', async () => {
+    throw notFound;
+  });
+  await radarr.removeMovieTags(7, 550, ['boosted']);
+  assert.equal(put.mock.callCount(), 0);
+
+  get.mock.restore();
+  t.mock.method(radarr, 'getMovie', async () => ({
+    id: 7,
+    tmdbId: 550,
+    tags: [9],
+  }));
+  t.mock.method(radarr, 'getTags', async () => [{ id: 9, label: 'boosted' }]);
+  await assert.rejects(
+    () => radarr.removeMovieTags(7, 550, ['boosted']),
+    (error: Error) => error.cause === notFound
+  );
+});
 
 describe('RadarrAPI removeMovie', () => {
   afterEach(() => mock.restoreAll());

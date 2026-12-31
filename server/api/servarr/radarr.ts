@@ -134,6 +134,29 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
     return response.data[0];
   }
 
+  public async addMovieTag(
+    id: number,
+    tmdbId: number,
+    label: string
+  ): Promise<void> {
+    const movie = await this.getMovie({ id });
+    if (movie.tmdbId !== tmdbId) {
+      throw new Error('The linked Radarr movie does not match the request.');
+    }
+    await this.appendTag('movie', id, movie.tags, label);
+  }
+
+  public async removeMovieTags(
+    id: number,
+    tmdbId: number,
+    labels: string[]
+  ): Promise<void> {
+    const movie = await this.getItemForTagRemoval(() => this.getMovie({ id }));
+    if (movie && movie.tmdbId === tmdbId) {
+      await this.removeItemTags('movie', id, movie.tags, labels);
+    }
+  }
+
   public addMovie = async (
     options: RadarrMovieOptions
   ): Promise<RadarrMovie> => {

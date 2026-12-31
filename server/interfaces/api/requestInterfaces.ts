@@ -1,5 +1,6 @@
-import type { MediaType } from '@server/constants/media';
+import type { MediaType, RequestBoostStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
+import type { BoostReviewStatus } from '@server/lib/boostEligibility';
 import type { NonFunctionProperties, PaginatedResponse } from './common';
 
 export interface RequestResultsResponse extends PaginatedResponse {
@@ -28,3 +29,21 @@ export type MediaRequestBody = {
   tags?: number[];
   ignoreQuota?: boolean;
 };
+
+export interface RequestBoostBody {
+  isSuperBoost: boolean;
+}
+
+export interface RequestBoostReviewBody extends RequestBoostBody {
+  status: BoostReviewStatus;
+}
+
+export interface RequestBoostResponse {
+  id: number;
+  requestId: number;
+  is4k: boolean;
+  isSuperBoost: boolean;
+  status: RequestBoostStatus;
+  waitingForItem: boolean;
+  canUpgrade: boolean;
+}

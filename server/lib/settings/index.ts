@@ -136,6 +136,7 @@ export interface MainSettings {
   applicationUrl: string;
   cacheImages: boolean;
   defaultPermissions: number;
+  defaultBoostPermissions: number;
   defaultQuotas: {
     movie: Quota;
     tv: Quota;
@@ -414,6 +415,7 @@ class Settings {
         applicationUrl: '',
         cacheImages: false,
         defaultPermissions: Permission.REQUEST,
+        defaultBoostPermissions: 0,
         defaultQuotas: {
           movie: {},
           tv: {},
@@ -650,6 +652,13 @@ class Settings {
 
   set main(data: MainSettings) {
     this.data.main = mergeSettings(this.data.main, data);
+  }
+
+  get defaultUserPermissions() {
+    return {
+      permissions: this.main.defaultPermissions,
+      boostPermissions: this.main.defaultBoostPermissions,
+    };
   }
 
   get plex(): PlexSettings {

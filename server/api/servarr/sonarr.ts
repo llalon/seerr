@@ -172,6 +172,20 @@ class SonarrAPI extends ServarrBase<{
     }
   }
 
+  public async addSeriesTag(id: number, label: string): Promise<void> {
+    const series = await this.getSeriesById(id);
+    await this.appendTag('series', id, series.tags, label);
+  }
+
+  public async removeSeriesTags(id: number, labels: string[]): Promise<void> {
+    const series = await this.getItemForTagRemoval(() =>
+      this.getSeriesById(id)
+    );
+    if (series) {
+      await this.removeItemTags('series', id, series.tags, labels);
+    }
+  }
+
   public async getSeriesByTitle(title: string): Promise<SonarrSeries[]> {
     try {
       const response = await this.axios.get<SonarrSeries[]>('/series/lookup', {

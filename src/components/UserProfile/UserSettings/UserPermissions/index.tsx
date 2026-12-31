@@ -9,6 +9,7 @@ import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
+import type { UserPermissionsResponse } from '@server/interfaces/api/userSettingsInterfaces';
 import axios from 'axios';
 import { Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
@@ -37,7 +38,7 @@ const UserPermissions = () => {
     data,
     error,
     mutate: revalidate,
-  } = useSWR<{ permissions?: number }>(
+  } = useSWR<UserPermissionsResponse>(
     user ? `/api/v1/user/${user?.id}/settings/permissions` : null
   );
 
@@ -80,12 +81,14 @@ const UserPermissions = () => {
       <Formik
         initialValues={{
           currentPermissions: data?.permissions,
+          boostPermissions: data.boostPermissions ?? 0,
         }}
         enableReinitialize
         onSubmit={async (values) => {
           try {
             await axios.post(`/api/v1/user/${user?.id}/settings/permissions`, {
               permissions: values.currentPermissions ?? 0,
+              boostPermissions: values.boostPermissions,
             });
 
             addToast(intl.formatMessage(messages.toastSettingsSuccess), {
@@ -111,8 +114,12 @@ const UserPermissions = () => {
                   actingUser={currentUser}
                   currentUser={user}
                   currentPermission={values.currentPermissions ?? 0}
+                  boostPermissions={values.boostPermissions}
                   onUpdate={(newPermission) =>
                     setFieldValue('currentPermissions', newPermission)
+                  }
+                  onUpdateBoost={(value) =>
+                    setFieldValue('boostPermissions', value)
                   }
                 />
               </div>

@@ -5,6 +5,7 @@ import IssueComment from '@server/entity/IssueComment';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import OverrideRule from '@server/entity/OverrideRule';
+import { RequestBoost } from '@server/entity/RequestBoost';
 import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import { Session } from '@server/entity/Session';
@@ -16,6 +17,7 @@ import { IssueCommentSubscriber } from '@server/subscriber/IssueCommentSubscribe
 import { IssueSubscriber } from '@server/subscriber/IssueSubscriber';
 import { MediaRequestSubscriber } from '@server/subscriber/MediaRequestSubscriber';
 import { MediaSubscriber } from '@server/subscriber/MediaSubscriber';
+import { RequestBoostSubscriber } from '@server/subscriber/RequestBoostSubscriber';
 import { isPgsql } from '@server/utils/dbType';
 import fs from 'fs';
 import type { TlsOptions } from 'tls';
@@ -32,6 +34,7 @@ const entities = [
   Media,
   MediaRequest,
   OverrideRule,
+  RequestBoost,
   Season,
   SeasonRequest,
   Session,
@@ -46,6 +49,7 @@ const subscribers = [
   IssueSubscriber,
   MediaRequestSubscriber,
   MediaSubscriber,
+  RequestBoostSubscriber,
 ];
 
 function boolFromEnv(envVar: string, defaultVal = false) {

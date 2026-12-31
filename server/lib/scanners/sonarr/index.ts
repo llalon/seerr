@@ -11,6 +11,7 @@ import type {
 import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
+import { reconcileApprovedRequestBoosts } from '@server/lib/requestBoostTags';
 import type {
   ProcessableSeason,
   RunnableScanner,
@@ -68,6 +69,7 @@ class SonarrScanner
   public async run(): Promise<void> {
     const settings = getSettings();
     const sessionId = this.startRun();
+    const scannedServiceIds = new Set<number>();
     this.scannedTvdbIds.clear();
     this.scanned4kTvdbIds.clear();
     this.scannedTmdbIds.clear();
@@ -126,6 +128,9 @@ class SonarrScanner
           }
 
           await this.loop(this.processSonarrSeries.bind(this), { sessionId });
+          if (this.items.length > 0) {
+            scannedServiceIds.add(server.id);
+          }
         } else {
           this.log(`Sync not enabled. Skipping Sonarr server: ${server.name}`);
         }
@@ -175,6 +180,7 @@ class SonarrScanner
       });
 
       await this.cleanupOrphanedShows();
+      await reconcileApprovedRequestBoosts(MediaType.TV, scannedServiceIds);
       this.log('Sonarr scan complete', 'info');
     } catch (e) {
       this.log('Scan interrupted', 'error', { errorMessage: e.message });

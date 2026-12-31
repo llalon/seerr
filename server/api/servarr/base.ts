@@ -2,6 +2,7 @@ import ExternalAPI from '@server/api/externalapi';
 import type { AvailableCacheIds } from '@server/lib/cache';
 import cacheManager from '@server/lib/cache';
 import { getSettings, type DVRSettings } from '@server/lib/settings';
+import { isAxiosError } from 'axios';
 
 export interface SystemStatus {
   version: string;
@@ -207,6 +208,87 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
       });
     }
   };
+
+  public async getOrCreateTag(
+    label: string,
+    findTag = (tags: Tag[]) => tags.find((tag) => tag.label === label)
+  ): Promise<Tag> {
+    const tag = findTag(await this.getTags());
+    if (tag) return tag;
+
+    try {
+      return await this.createTag({ label });
+    } catch (error) {
+      const created = findTag(await this.getTags().catch(() => []));
+      if (created) return created;
+      throw error;
+    }
+  }
+
+  protected async appendTag(
+    resource: 'movie' | 'series',
+    id: number,
+    existingTags: number[],
+    label: string
+  ): Promise<void> {
+    const tag = await this.getOrCreateTag(label);
+    if (!tag.id) {
+      throw new Error(`${this.apiName} did not return an ID for the tag.`);
+    }
+    if (existingTags.includes(tag.id)) return;
+
+    await this.updateItemTags(resource, id, [tag.id], 'add');
+  }
+
+  // Only a missing item is safe to ignore, not a missing tag/editor endpoint.
+  protected async getItemForTagRemoval<T>(getItem: () => Promise<T>) {
+    try {
+      return await getItem();
+    } catch (error) {
+      const cause = error instanceof Error ? error.cause : undefined;
+      if (!isAxiosError(cause) || cause.response?.status !== 404) throw error;
+    }
+  }
+
+  protected async removeItemTags(
+    resource: 'movie' | 'series',
+    id: number,
+    existingTags: number[],
+    labels: string[]
+  ): Promise<void> {
+    const tags = (await this.getTags())
+      .filter(
+        (tag) => labels.includes(tag.label) && existingTags.includes(tag.id)
+      )
+      .map((tag) => tag.id);
+    if (tags.length) await this.updateItemTags(resource, id, tags, 'remove');
+  }
+
+  private async updateItemTags(
+    resource: 'movie' | 'series',
+    id: number,
+    tags: number[],
+    applyTags: 'add' | 'remove'
+  ): Promise<void> {
+    try {
+      const { data } = await this.axios.put<{ id: number; tags: number[] }[]>(
+        `/${resource}/editor`,
+        { [`${resource}Ids`]: [id], tags, applyTags }
+      );
+      const item = data.find((entry) => entry.id === id);
+      if (
+        !item ||
+        !tags.every((tag) => item.tags.includes(tag) === (applyTags === 'add'))
+      ) {
+        throw new Error(`${this.apiName} did not confirm the ${resource} tag.`);
+      }
+    } catch (e) {
+      throw new Error(
+        `[${this.apiName}] Failed to update ${resource} tags: ${e.message}`,
+        { cause: e }
+      );
+    }
+  }
 
   public renameTag = async ({
     id,

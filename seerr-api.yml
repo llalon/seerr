@@ -107,6 +107,11 @@ components:
           readOnly: true
         requestedBy:
           $ref: '#/components/schemas/User'
+    BoostPermissions:
+      type: integer
+      minimum: 0
+      maximum: 16777215
+      description: Bitmask for Boost, Super Boost, and their separate auto-approval permissions.
     User:
       type: object
       properties:
@@ -136,6 +141,8 @@ components:
         permissions:
           type: number
           example: 0
+        boostPermissions:
+          $ref: '#/components/schemas/BoostPermissions'
         avatar:
           type: string
           readOnly: true
@@ -268,6 +275,8 @@ components:
         defaultPermissions:
           type: number
           example: 32
+        defaultBoostPermissions:
+          $ref: '#/components/schemas/BoostPermissions'
         enableSpecialEpisodes:
           type: boolean
           example: false
@@ -1259,6 +1268,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WatchProviders'
+    RequestBoost:
+      type: object
+      required:
+        [id, requestId, is4k, isSuperBoost, status, waitingForItem, canUpgrade]
+      properties:
+        id:
+          type: integer
+        requestId:
+          type: integer
+        is4k:
+          type: boolean
+        isSuperBoost:
+          type: boolean
+        status:
+          type: integer
+          enum: [1, 2, 3, 4, 5]
+          description: Pending, approved, declined, applied, or failed, respectively.
+        waitingForItem:
+          type: boolean
+        canUpgrade:
+          type: boolean
     MediaRequest:
       type: object
       properties:
@@ -4470,6 +4500,8 @@ paths:
                     type: integer
                 permissions:
                   type: integer
+                boostPermissions:
+                  $ref: '#/components/schemas/BoostPermissions'
       responses:
         '200':
           description: Successfully updated user details
@@ -5556,6 +5588,8 @@ paths:
                   permissions:
                     type: number
                     example: 2
+                  boostPermissions:
+                    $ref: '#/components/schemas/BoostPermissions'
     post:
       summary: Update permission settings for a user
       description: Updates and returns permission settings for a specific user. Requires `MANAGE_USERS` permission if editing other users.
@@ -5576,6 +5610,8 @@ paths:
               properties:
                 permissions:
                   type: number
+                boostPermissions:
+                  $ref: '#/components/schemas/BoostPermissions'
               required:
                 - permissions
       responses:
@@ -5589,6 +5625,8 @@ paths:
                   permissions:
                     type: number
                     example: 2
+                  boostPermissions:
+                    $ref: '#/components/schemas/BoostPermissions'
   /user/{userId}/watch_data:
     get:
       summary: Get watch data
@@ -6644,6 +6682,7 @@ paths:
                 approved,
                 available,
                 pending,
+                pendingboosts,
                 processing,
                 unavailable,
                 failed,
@@ -6874,6 +6913,136 @@ paths:
       responses:
         '204':
           description: Succesfully removed request
+  /request/boost:
+    get:
+      summary: Get boosts for a media item
+      tags: [request]
+      parameters:
+        - in: query
+          name: mediaId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Visible boosts for this media item
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RequestBoost'
+  /request/{requestId}/boost:
+    post:
+      summary: Request, resubmit, or upgrade a boost
+      description: Any user with the matching Boost or Super Boost permission can boost an approved request for unavailable media. Saving an auto-approved boost dispatches tagging asynchronously. Boosts for unlinked items remain pending for manual approval. A declined boost may be resubmitted as either type, subject to the matching permission.
+      tags: [request]
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isSuperBoost]
+              additionalProperties: false
+              properties:
+                isSuperBoost:
+                  type: boolean
+      responses:
+        '200':
+          description: Boost upgraded or resubmitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestBoost'
+        '201':
+          description: Boost requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestBoost'
+        '403':
+          description: Boost permission denied
+        '404':
+          description: Request not found
+        '409':
+          description: The request cannot be boosted or an active boost already exists
+  /request/boost/{boostId}:
+    delete:
+      summary: Remove a Boost or Super Boost
+      description: Requires the `MANAGE_REQUESTS` permission or `ADMIN`. Removes the boost tags from the linked item and clears the boost record.
+      tags: [request]
+      parameters:
+        - in: path
+          name: boostId
+          required: true
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+        - in: query
+          name: type
+          required: true
+          schema:
+            type: string
+            enum: [boost, superBoost]
+      responses:
+        '204':
+          description: Boost removed
+        '403':
+          description: Removal permission denied
+        '404':
+          description: Boost not found
+        '409':
+          description: The boost type has changed
+        '502':
+          description: Tag removal failed and the boost was retained
+  /request/boost/{boostId}/status:
+    put:
+      summary: Set a boost to approved or declined
+      description: Requires the `MANAGE_REQUESTS` permission or `ADMIN`. Approving a pending or failed boost dispatches tagging for the linked item asynchronously. If the update no longer applies, the current boost is returned.
+      tags: [request]
+      parameters:
+        - in: path
+          name: boostId
+          required: true
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, isSuperBoost]
+              additionalProperties: false
+              properties:
+                status:
+                  type: integer
+                  enum: [2, 3]
+                  description: Approved (2) or declined (3).
+                isSuperBoost:
+                  type: boolean
+                  description: The boost type shown to the reviewer.
+      responses:
+        '200':
+          description: Current boost status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestBoost'
+        '403':
+          description: Review permission denied
+        '404':
+          description: Boost not found
   /request/{requestId}/retry:
     post:
       summary: Retry failed request

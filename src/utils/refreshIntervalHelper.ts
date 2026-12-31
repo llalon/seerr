@@ -1,5 +1,6 @@
-import { MediaStatus } from '@server/constants/media';
+import { MediaStatus, RequestBoostStatus } from '@server/constants/media';
 import type Media from '@server/entity/Media';
+import type { RequestBoostResponse } from '@server/interfaces/api/requestInterfaces';
 import type { DownloadingItem } from '@server/lib/downloadtracker';
 
 export const getRequestDownloadStatus = (
@@ -60,4 +61,26 @@ export const mediaRefreshInterval = (
   );
 
   return sawDownload.current && processing ? timer : 0;
+};
+
+export const boostRefreshInterval = (
+  boosts: Pick<RequestBoostResponse, 'status' | 'waitingForItem'>[] | undefined
+): number => {
+  if (
+    boosts?.some(
+      ({ status, waitingForItem }) =>
+        status === RequestBoostStatus.APPROVED && !waitingForItem
+    )
+  ) {
+    return 2000;
+  }
+
+  // Pending reviews and items awaiting discovery can change in the background.
+  return boosts?.some(
+    ({ status }) =>
+      status === RequestBoostStatus.PENDING ||
+      status === RequestBoostStatus.APPROVED
+  )
+    ? 15000
+    : 0;
 };

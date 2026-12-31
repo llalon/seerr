@@ -1,4 +1,7 @@
 import Spinner from '@app/assets/spinner.svg';
+import BoostButton from '@app/components/BoostButton';
+import BoostStatusBadge from '@app/components/BoostButton/BoostStatusBadge';
+import RemoveBoostButton from '@app/components/BoostButton/RemoveBoostButton';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
@@ -133,8 +136,8 @@ const RequestItemError = ({
         <div className="ml-4 mt-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0">
           {requestData && (
             <>
-              <div className="card-field">
-                <span className="card-field-name">
+              <div className="card-field flex-wrap gap-x-2 gap-y-1">
+                <span className="font-bold">
                   {intl.formatMessage(globalMessages.status)}
                 </span>
                 {requestData.status === MediaRequestStatus.DECLINED ||
@@ -164,6 +167,10 @@ const RequestItemError = ({
                     }
                   />
                 )}
+                <BoostStatusBadge
+                  mediaId={requestData.media.id}
+                  is4k={requestData.is4k}
+                />
               </div>
               <div className="card-field">
                 {hasPermission(
@@ -275,16 +282,23 @@ const RequestItemError = ({
           )}
         </div>
       </div>
-      <div className="z-10 mt-4 flex w-full flex-col justify-center pl-4 pr-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
+      <div className="z-10 mt-4 flex w-full flex-col justify-center gap-2 pl-4 pr-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
         {hasPermission(Permission.MANAGE_REQUESTS) && requestData?.media.id && (
-          <Button
-            className="w-full"
-            buttonType="danger"
-            onClick={() => deleteRequest()}
-          >
-            <TrashIcon />
-            <span>{intl.formatMessage(messages.deleterequest)}</span>
-          </Button>
+          <>
+            <Button
+              className="w-full"
+              buttonType="danger"
+              onClick={() => deleteRequest()}
+            >
+              <TrashIcon />
+              <span>{intl.formatMessage(messages.deleterequest)}</span>
+            </Button>
+            <RemoveBoostButton
+              mediaId={requestData.media.id}
+              requestId={requestData.id}
+              className="w-full"
+            />
+          </>
         )}
       </div>
     </div>
@@ -443,7 +457,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
           setShowEditModal(false);
         }}
       />
-      <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-xl bg-gray-800 py-2 text-gray-400 shadow-md ring-1 ring-gray-700 xl:h-28 xl:flex-row">
+      <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-xl bg-gray-800 py-2 text-gray-400 shadow-md ring-1 ring-gray-700 xl:min-h-28 xl:flex-row">
         {title.backdropPath && (
           <div className="absolute inset-0 z-0 w-full bg-cover bg-center xl:w-2/3">
             <CachedImage
@@ -526,8 +540,8 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
             </div>
           </div>
           <div className="z-10 ml-4 mt-4 flex w-full flex-col justify-center gap-1 overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0">
-            <div className="card-field">
-              <span className="card-field-name">
+            <div className="card-field flex-wrap gap-x-2 gap-y-1">
+              <span className="font-bold">
                 {intl.formatMessage(globalMessages.status)}
               </span>
               {requestData.status === MediaRequestStatus.DECLINED ? (
@@ -569,6 +583,10 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                   }
                 />
               )}
+              <BoostStatusBadge
+                mediaId={requestData.media.id}
+                is4k={requestData.is4k}
+              />
             </div>
             <div className="card-field">
               {hasPermission(
@@ -689,6 +707,12 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
           </div>
         </div>
         <div className="z-10 mt-4 flex w-full flex-col justify-center space-y-2 pl-4 pr-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
+          <BoostButton
+            requests={[requestData]}
+            media={requestData.media}
+            className="w-full"
+            onReview={revalidateList}
+          />
           {requestData.status === MediaRequestStatus.FAILED &&
             hasPermission(Permission.MANAGE_REQUESTS) && (
               <Button
@@ -735,6 +759,12 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                 )}
               </>
             )}
+          <RemoveBoostButton
+            mediaId={requestData.media.id}
+            requestId={requestData.id}
+            className="w-full"
+            onRemove={revalidateList}
+          />
           {requestData.status === MediaRequestStatus.PENDING &&
             hasPermission(Permission.MANAGE_REQUESTS) && (
               <div className="flex w-full flex-row space-x-2">

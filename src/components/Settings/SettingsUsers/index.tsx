@@ -115,6 +115,7 @@ const SettingsUsers = () => {
             tvQuotaLimit: data?.defaultQuotas.tv.quotaLimit ?? 0,
             tvQuotaDays: data?.defaultQuotas.tv.quotaDays ?? 7,
             defaultPermissions: data?.defaultPermissions ?? 0,
+            defaultBoostPermissions: data?.defaultBoostPermissions ?? 0,
           }}
           validationSchema={schema}
           enableReinitialize
@@ -135,6 +136,7 @@ const SettingsUsers = () => {
                   },
                 },
                 defaultPermissions: values.defaultPermissions,
+                defaultBoostPermissions: values.defaultBoostPermissions,
               });
               mutate('/api/v1/settings/public');
 
@@ -292,8 +294,12 @@ const SettingsUsers = () => {
                       <div className="max-w-lg">
                         <PermissionEdit
                           currentPermission={values.defaultPermissions}
+                          boostPermissions={values.defaultBoostPermissions}
                           onUpdate={(newPermissions) =>
                             setFieldValue('defaultPermissions', newPermissions)
+                          }
+                          onUpdateBoost={(value) =>
+                            setFieldValue('defaultBoostPermissions', value)
                           }
                         />
                       </div>

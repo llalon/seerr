@@ -1,13 +1,14 @@
 import useSettings from '@app/hooks/useSettings';
 import type { User } from '@app/hooks/useUser';
 import { Permission } from '@app/hooks/useUser';
+import type { BoostPermission } from '@server/lib/boostPermissions';
 import { hasPermission } from '@server/lib/permissions';
 
 export interface PermissionItem {
   id: string;
   name: string;
   description: string;
-  permission: Permission;
+  permission: Permission | BoostPermission;
   children?: PermissionItem[];
   requires?: PermissionRequirement[];
 }
@@ -22,6 +23,7 @@ interface PermissionOptionProps {
   actingUser?: User;
   currentUser?: User;
   currentPermission: number;
+  boost?: { admin: boolean };
   parent?: PermissionItem;
   onUpdate: (newPermissions: number) => void;
 }
@@ -31,6 +33,7 @@ const PermissionOption = ({
   actingUser,
   currentUser,
   currentPermission,
+  boost,
   onUpdate,
   parent,
 }: PermissionOptionProps) => {
@@ -46,20 +49,32 @@ const PermissionOption = ({
   ];
 
   let disabled = false;
-  let checked = hasPermission(option.permission, currentPermission);
+  const granted = (option.permission & currentPermission) !== 0;
+  // Boost permissions have their own bitmask, so regular permission overrides
+  // must never be evaluated against it.
+  let checked = boost
+    ? granted
+    : hasPermission(option.permission as Permission, currentPermission);
 
   if (
     // Permissions for user ID 1 (Plex server owner) cannot be changed
     (currentUser && currentUser.id === 1) ||
     // Admin permission automatically bypasses/grants all other permissions
-    (option.permission !== Permission.ADMIN &&
-      hasPermission(Permission.ADMIN, currentPermission)) ||
+    (boost
+      ? boost.admin
+      : option.permission !== Permission.ADMIN &&
+        hasPermission(Permission.ADMIN, currentPermission)) ||
     // Manage Requests permission automatically grants all Auto-Approve permissions
-    (autoApprovePermissions.includes(option.permission) &&
+    (!boost &&
+      autoApprovePermissions.some(
+        (permission) => permission === option.permission
+      ) &&
       hasPermission(Permission.MANAGE_REQUESTS, currentPermission)) ||
     // Selecting a parent permission automatically selects all children
     (!!parent?.permission &&
-      hasPermission(parent.permission, currentPermission))
+      (boost
+        ? (parent.permission & currentPermission) !== 0
+        : hasPermission(parent.permission as Permission, currentPermission)))
   ) {
     disabled = true;
     checked = true;
@@ -67,6 +82,7 @@ const PermissionOption = ({
 
   if (
     // Only the owner can modify the Admin permission
+    !boost &&
     actingUser?.id !== 1 &&
     option.permission === Permission.ADMIN
   ) {
@@ -74,26 +90,27 @@ const PermissionOption = ({
   }
 
   if (
+    !boost &&
     // Some permissions are dependent on others; check requirements are fulfilled
-    (option.requires &&
+    ((option.requires &&
       !option.requires.every((requirement) =>
         hasPermission(requirement.permissions, currentPermission, {
           type: requirement.type ?? 'and',
         })
       )) ||
-    // Request 4K and Auto-Approve 4K require both 4K movie & 4K series requests to be enabled
-    ((option.permission === Permission.REQUEST_4K ||
-      option.permission === Permission.AUTO_APPROVE_4K) &&
-      (!settings.currentSettings.movie4kEnabled ||
-        !settings.currentSettings.series4kEnabled)) ||
-    // Request 4K Movie and Auto-Approve 4K Movie require 4K movie requests to be enabled
-    ((option.permission === Permission.REQUEST_4K_MOVIE ||
-      option.permission === Permission.AUTO_APPROVE_4K_MOVIE) &&
-      !settings.currentSettings.movie4kEnabled) ||
-    // Request 4K Series and Auto-Approve 4K Series require 4K series requests to be enabled
-    ((option.permission === Permission.REQUEST_4K_TV ||
-      option.permission === Permission.AUTO_APPROVE_4K_TV) &&
-      !settings.currentSettings.series4kEnabled)
+      // Request 4K and Auto-Approve 4K require both 4K movie & 4K series requests to be enabled
+      ((option.permission === Permission.REQUEST_4K ||
+        option.permission === Permission.AUTO_APPROVE_4K) &&
+        (!settings.currentSettings.movie4kEnabled ||
+          !settings.currentSettings.series4kEnabled)) ||
+      // Request 4K Movie and Auto-Approve 4K Movie require 4K movie requests to be enabled
+      ((option.permission === Permission.REQUEST_4K_MOVIE ||
+        option.permission === Permission.AUTO_APPROVE_4K_MOVIE) &&
+        !settings.currentSettings.movie4kEnabled) ||
+      // Request 4K Series and Auto-Approve 4K Series require 4K series requests to be enabled
+      ((option.permission === Permission.REQUEST_4K_TV ||
+        option.permission === Permission.AUTO_APPROVE_4K_TV) &&
+        !settings.currentSettings.series4kEnabled))
   ) {
     disabled = true;
     checked = false;
@@ -109,14 +126,14 @@ const PermissionOption = ({
         <div className="flex h-6 items-center">
           <input
             id={option.id}
-            name="permissions"
+            name={boost ? 'boostPermissions' : 'permissions'}
             type="checkbox"
             disabled={disabled}
             onChange={() => {
               onUpdate(
-                hasPermission(option.permission, currentPermission)
-                  ? currentPermission - option.permission
-                  : currentPermission + option.permission
+                granted
+                  ? currentPermission & ~option.permission
+                  : currentPermission | option.permission
               );
             }}
             checked={checked}
@@ -138,7 +155,10 @@ const PermissionOption = ({
           <PermissionOption
             option={child}
             currentPermission={currentPermission}
-            onUpdate={(newPermission) => onUpdate(newPermission)}
+            boost={boost}
+            actingUser={actingUser}
+            currentUser={currentUser}
+            onUpdate={onUpdate}
             parent={option}
           />
         </div>
