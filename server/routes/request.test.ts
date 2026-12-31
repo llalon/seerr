@@ -1464,6 +1464,121 @@ describe('Request boosts', () => {
     ]);
   });
 
+  for (const resource of ['movie', 'series'] as const) {
+    for (const isSuperBoost of [false, true]) {
+      const service = resource === 'movie' ? 'Radarr' : 'Sonarr';
+      const label = isSuperBoost ? 'super-boosted' : 'boosted';
+
+      it(`applies the ${label} tag in ${service} only after approval`, async (t) => {
+        const original =
+          resource === 'movie'
+            ? await seedRequest(MediaRequestStatus.APPROVED)
+            : await seedPendingTvRequest(MediaRequestStatus.APPROVED);
+        const externalId = resource === 'movie' ? 50 : 70;
+        const tvdbId = 1234;
+        const baseURL = `http://localhost:${resource === 'movie' ? 7878 : 8989}/api/v3`;
+        configureRadarr([{ id: 0 }]);
+        configureSonarr([{ id: 0 }]);
+        await getRepository(Media).update(original.media.id, {
+          serviceId: 0,
+          externalServiceId: externalId,
+          ...(resource === 'series' ? { tvdbId } : {}),
+        });
+        await getRepository(User).update(original.requestedBy.id, {
+          boostPermissions: BoostPermission.BOOST | BoostPermission.SUPER_BOOST,
+        });
+
+        const user = await loginAs('demo@seerr.dev', 'test1234');
+        const manager = await loginAs('admin@seerr.dev', 'test1234');
+
+        // Exercise the real Servarr clients and mock only their outbound API calls.
+        const get = t.mock.method(
+          axios.Axios.prototype,
+          'get',
+          async function (
+            this: { defaults: { baseURL?: string } },
+            url: string
+          ) {
+            assert.equal(this.defaults.baseURL, baseURL);
+            if (url === `/${resource}/${externalId}`) {
+              return {
+                data: {
+                  id: externalId,
+                  tmdbId: original.media.tmdbId,
+                  tvdbId,
+                  tags: [2],
+                },
+              };
+            }
+            assert.equal(url, '/tag');
+            return { data: [{ id: 2, label: 'keep' }] };
+          }
+        );
+        const post = t.mock.method(axios.Axios.prototype, 'post', async () => ({
+          data: { id: 9, label },
+        }));
+        const put = t.mock.method(axios.Axios.prototype, 'put', async () => ({
+          data: [{ id: externalId, tags: [2, 9] }],
+        }));
+
+        const submit = `/request/${original.id}/boost`;
+        const pending = await user
+          .post(submit)
+          .send({ isSuperBoost })
+          .expect(201);
+        assert.equal(pending.body.status, RequestBoostStatus.PENDING);
+        const review = `/request/boost/${pending.body.id}/status`;
+
+        const declined = await manager
+          .put(review)
+          .send({ isSuperBoost, status: RequestBoostStatus.DECLINED })
+          .expect(200);
+        assert.equal(declined.body.status, RequestBoostStatus.DECLINED);
+        assert.equal(get.mock.callCount(), 0);
+        assert.equal(post.mock.callCount(), 0);
+        assert.equal(put.mock.callCount(), 0);
+
+        const resubmitted = await user
+          .post(submit)
+          .send({ isSuperBoost })
+          .expect(200);
+        assert.equal(resubmitted.body.status, RequestBoostStatus.PENDING);
+        const approved = await manager
+          .put(review)
+          .send({ isSuperBoost, status: RequestBoostStatus.APPROVED })
+          .expect(200);
+        assert.equal(approved.body.status, RequestBoostStatus.APPROVED);
+        await waitForBoostStatus(pending.body.id, RequestBoostStatus.APPLIED);
+
+        assert.deepEqual(
+          get.mock.calls.map(({ arguments: args }) => args),
+          [[`/${resource}/${externalId}`], ['/tag']]
+        );
+        assert.deepEqual(
+          post.mock.calls.map(({ arguments: args }) => args),
+          [['/tag', { label }]]
+        );
+        assert.deepEqual(
+          put.mock.calls.map(({ arguments: args }) => args),
+          [
+            [
+              `/${resource}/editor`,
+              {
+                [`${resource}Ids`]: [externalId],
+                tags: [9],
+                applyTags: 'add',
+              },
+            ],
+          ]
+        );
+        const visible = await manager
+          .get(`/request/boost?mediaId=${original.media.id}`)
+          .expect(200);
+        assert.equal(visible.body[0].status, RequestBoostStatus.APPLIED);
+      });
+    }
+  }
+
   it('keeps unlinked boosts pending and uses the same approval for failed boosts', async (t) => {
     const movie = await seedRequest(MediaRequestStatus.APPROVED);
     const series = await seedPendingTvRequest(MediaRequestStatus.APPROVED, {
