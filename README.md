@@ -20,3 +20,4 @@ Boosting has similar permissions and approval flow as requests.
 
 <img width="3200" height="1800" alt="localhost_5055_movie_1003596" src="https://github.com/user-attachments/assets/48f53a54-4603-4c44-9325-147377950c70" />
 
+<img width="3200" height="1800" alt="localhost_5055_" src="https://github.com/user-attachments/assets/afde930c-bc23-4519-9fea-04afaefdd059" />
