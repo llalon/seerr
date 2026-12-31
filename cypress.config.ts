@@ -2,7 +2,7 @@ import { defineConfig } from 'cypress';
 import { unlinkSync } from 'fs';
 
 export default defineConfig({
-  projectId: 'onnqy3',
+  projectId: process.env.CYPRESS_PROJECT_ID || 'onnqy3',
   e2e: {
     baseUrl: 'http://localhost:5055',
     video: true,
