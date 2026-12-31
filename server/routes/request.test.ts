@@ -1460,6 +1460,37 @@ describe('Request boosts', () => {
     assert.deepEqual(seriesTag.mock.calls[0].arguments, [70, 'super-boosted']);
   });
 
+  it('allows boosting a partially available series after its request is completed', async (t) => {
+    const original = await seedPendingTvRequest(MediaRequestStatus.COMPLETED);
+    configureSonarr([{ id: 0 }]);
+    await getRepository(Media).update(original.media.id, {
+      status: MediaStatus.PARTIALLY_AVAILABLE,
+      serviceId: 0,
+      externalServiceId: 70,
+    });
+    await getRepository(User).update(original.requestedBy.id, {
+      boostPermissions: BoostPermission.BOOST_TV,
+    });
+    const tag = t.mock.method(
+      SonarrAPI.prototype,
+      'addSeriesTag',
+      async () => undefined
+    );
+    const user = await loginAs('demo@seerr.dev', 'test1234');
+    const manager = await loginAs('admin@seerr.dev', 'test1234');
+    const pending = await user
+      .post(`/request/${original.id}/boost`)
+      .send({ isSuperBoost: false })
+      .expect(201);
+    assert.equal(pending.body.status, RequestBoostStatus.PENDING);
+    await manager
+      .put(`/request/boost/${pending.body.id}/status`)
+      .send({ isSuperBoost: false, status: RequestBoostStatus.APPROVED })
+      .expect(200);
+    await waitForBoostStatus(pending.body.id, RequestBoostStatus.APPLIED);
+    assert.deepEqual(tag.mock.calls[0].arguments, [70, 'boosted']);
+  });
+
   for (const resource of ['movie', 'series'] as const) {
     for (const isSuperBoost of [false, true]) {
       const service = resource === 'movie' ? 'Radarr' : 'Sonarr';

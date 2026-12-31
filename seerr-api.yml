@@ -6936,7 +6936,7 @@ paths:
   /request/{requestId}/boost:
     post:
       summary: Request, resubmit, or upgrade a boost
-      description: Any user with the matching Boost or Super Boost permission can boost an approved request for unavailable media. Saving an auto-approved boost dispatches tagging asynchronously. Boosts for unlinked items remain pending for manual approval. A declined boost may be resubmitted as either type, subject to the matching permission.
+      description: Any user with the matching Boost or Super Boost permission can boost an approved request for unavailable media or a completed request for a partially available series. Saving an auto-approved boost dispatches tagging asynchronously. Boosts for unlinked items remain pending for manual approval. A declined boost may be resubmitted as either type, subject to the matching permission.
       tags: [request]
       parameters:
         - in: path

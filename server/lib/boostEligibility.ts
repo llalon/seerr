@@ -46,6 +46,12 @@ export function canBoostRequest(
   media: Pick<Media, 'status' | 'status4k'>
 ): boolean {
   const status = request.is4k ? media.status4k : media.status;
+
+  // A TV request may be completed before the entire series is available.
+  if (request.status === MediaRequestStatus.COMPLETED) {
+    return status === MediaStatus.PARTIALLY_AVAILABLE;
+  }
+
   return (
     request.status === MediaRequestStatus.APPROVED &&
     status !== MediaStatus.AVAILABLE &&

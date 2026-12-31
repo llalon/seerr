@@ -112,7 +112,7 @@ requestBoostRoutes.post<
           return next({
             status: 409,
             message:
-              'Only approved requests for unavailable media can be boosted.',
+              'Only approved requests for unavailable media or completed requests for partially available series can be boosted.',
           });
         }
 
