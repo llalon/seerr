@@ -1,10 +1,12 @@
 import Alert from '@app/components/Common/Alert';
 import Badge from '@app/components/Common/Badge';
 import Modal from '@app/components/Common/Modal';
+import PointsCost from '@app/components/Points/PointsCost';
 import type { RequestOverrides } from '@app/components/RequestModal/AdvancedRequester';
 import AdvancedRequester from '@app/components/RequestModal/AdvancedRequester';
 import QuotaDisplay from '@app/components/RequestModal/QuotaDisplay';
 import SearchByNameModal from '@app/components/RequestModal/SearchByNameModal';
+import { revalidatePoints } from '@app/hooks/usePoints';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
@@ -140,6 +142,7 @@ const TvRequestModal = ({
       } else {
         await axios.delete(`/api/v1/request/${editRequest.id}`);
       }
+      revalidatePoints();
       mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
       mutate('/api/v1/request/count');
 
@@ -221,6 +224,7 @@ const TvRequestModal = ({
           ...overrideParams,
         }
       );
+      revalidatePoints();
       mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
 
       if (response.data && 'media' in response.data) {
@@ -766,6 +770,7 @@ const TvRequestModal = ({
           }
         />
       )}
+      {!editRequest && <PointsCost userId={requestOverrides?.user?.id} />}
     </Modal>
   );
 };

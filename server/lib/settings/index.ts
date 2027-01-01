@@ -1,5 +1,9 @@
 import { MediaServerType } from '@server/constants/server';
 import { Permission } from '@server/lib/permissions';
+import {
+  defaultPointsSettings,
+  type PointsSettings,
+} from '@server/lib/points/config';
 import { runMigrations } from '@server/lib/settings/migrator';
 import type { AvailableLocale } from '@server/types/languages';
 import { writeFileAtomic } from '@server/utils/writeFileAtomic';
@@ -137,6 +141,7 @@ export interface MainSettings {
   cacheImages: boolean;
   defaultPermissions: number;
   defaultBoostPermissions: number;
+  points: PointsSettings;
   defaultQuotas: {
     movie: Quota;
     tv: Quota;
@@ -416,6 +421,7 @@ class Settings {
         cacheImages: false,
         defaultPermissions: Permission.REQUEST,
         defaultBoostPermissions: 0,
+        points: { ...defaultPointsSettings },
         defaultQuotas: {
           movie: {},
           tv: {},

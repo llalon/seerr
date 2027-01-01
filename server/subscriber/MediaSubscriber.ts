@@ -7,11 +7,13 @@ import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
+import pointsService from '@server/lib/points';
 import logger from '@server/logger';
 import { withNestedTransaction } from '@server/utils/nestedTransaction';
 import type {
   EntityManager,
   EntitySubscriberInterface,
+  RemoveEvent,
   UpdateEvent,
 } from 'typeorm';
 import { EventSubscriber, In } from 'typeorm';
@@ -285,6 +287,12 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
         }
       );
     }
+  }
+
+  public async beforeRemove(event: RemoveEvent<Media>): Promise<void> {
+    const media = event.databaseEntity ?? event.entity;
+    if (!media) return;
+    await pointsService.refundRemovedMedia(media.id, event.manager);
   }
 
   public listenTo(): typeof Media {

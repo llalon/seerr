@@ -21,6 +21,7 @@ import type { AvailableCacheIds } from '@server/lib/cache';
 import cacheManager from '@server/lib/cache';
 import ImageProxy from '@server/lib/imageproxy';
 import { Permission } from '@server/lib/permissions';
+import { pointsSettingsSchema } from '@server/lib/points/config';
 import { jellyfinFullScanner } from '@server/lib/scanners/jellyfin';
 import { plexFullScanner } from '@server/lib/scanners/plex';
 import type { JobId, Library, MainSettings } from '@server/lib/settings';
@@ -45,6 +46,7 @@ import { z } from 'zod';
 import applicationLogoRoutes from './applicationLogo';
 import metadataRoutes from './metadata';
 import notificationRoutes from './notifications';
+import pointsSettingsRoutes from './points';
 import radarrRoutes from './radarr';
 import sonarrRoutes from './sonarr';
 
@@ -53,6 +55,7 @@ const settingsRoutes = Router();
 settingsRoutes.use(APPLICATION_LOGO_SETTINGS_PATH, applicationLogoRoutes);
 settingsRoutes.use('/notifications', notificationRoutes);
 settingsRoutes.use('/radarr', radarrRoutes);
+settingsRoutes.use('/points', pointsSettingsRoutes);
 settingsRoutes.use('/sonarr', sonarrRoutes);
 settingsRoutes.use('/discover', discoverSettingRoutes);
 settingsRoutes.use('/metadatas', metadataRoutes);
@@ -92,7 +95,17 @@ settingsRoutes.post('/main', async (req, res, next) => {
     return next({ status: 400, message: 'Invalid default boost permissions.' });
   }
 
+  const points =
+    req.body.points === undefined
+      ? undefined
+      : pointsSettingsSchema.safeParse(req.body.points);
+  if (points && !points.success) {
+    return next({ status: 400, message: 'Invalid points settings.' });
+  }
   settings.main = merge(settings.main, req.body);
+  if (points?.success) {
+    settings.main.points = points.data;
+  }
   await settings.save();
 
   return res.status(200).json(settings.main);

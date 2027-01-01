@@ -21,6 +21,21 @@ after(async () => {
 });
 
 describe('Settings.load', () => {
+  it('removes the retired points toggle while preserving configured prices', async () => {
+    const settingsPath = join(configDirectory, 'settings.json');
+    const original = new Settings();
+    await original.save();
+    const data = JSON.parse(await readFile(settingsPath, 'utf-8'));
+    const prices = { requestCost: 12, boostCost: 3, superBoostCost: 20 };
+    data.main.points = { ...prices, enabled: false };
+    await writeFile(settingsPath, JSON.stringify(data));
+
+    const loaded = await new Settings().load();
+    assert.deepEqual(loaded.main.points, prices);
+    const saved = JSON.parse(await readFile(settingsPath, 'utf-8'));
+    assert.deepEqual(saved.main.points, prices);
+  });
+
   it('does not overwrite an empty settings.json', async () => {
     const settingsPath = join(configDirectory, 'settings.json');
     await writeFile(settingsPath, '');

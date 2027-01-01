@@ -5,6 +5,7 @@ import IssueComment from '@server/entity/IssueComment';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import OverrideRule from '@server/entity/OverrideRule';
+import { PointTransaction } from '@server/entity/PointTransaction';
 import { RequestBoost } from '@server/entity/RequestBoost';
 import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
@@ -34,6 +35,7 @@ const entities = [
   Media,
   MediaRequest,
   OverrideRule,
+  PointTransaction,
   RequestBoost,
   Season,
   SeasonRequest,

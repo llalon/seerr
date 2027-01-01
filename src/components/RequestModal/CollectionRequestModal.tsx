@@ -2,9 +2,11 @@ import Alert from '@app/components/Common/Alert';
 import Badge from '@app/components/Common/Badge';
 import CachedImage from '@app/components/Common/CachedImage';
 import Modal from '@app/components/Common/Modal';
+import PointsCost from '@app/components/Points/PointsCost';
 import type { RequestOverrides } from '@app/components/RequestModal/AdvancedRequester';
 import AdvancedRequester from '@app/components/RequestModal/AdvancedRequester';
 import QuotaDisplay from '@app/components/RequestModal/QuotaDisplay';
+import { revalidatePoints } from '@app/hooks/usePoints';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -235,6 +237,7 @@ const CollectionRequestModal = ({
         autoDismiss: true,
       });
     } finally {
+      revalidatePoints();
       setIsUpdating(false);
     }
   }, [
@@ -529,6 +532,10 @@ const CollectionRequestModal = ({
           }}
         />
       )}
+      <PointsCost
+        userId={requestOverrides?.user?.id}
+        count={selectedParts.length}
+      />
     </Modal>
   );
 };

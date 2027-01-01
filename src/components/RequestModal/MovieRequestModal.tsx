@@ -1,8 +1,10 @@
 import Alert from '@app/components/Common/Alert';
 import Modal from '@app/components/Common/Modal';
+import PointsCost from '@app/components/Points/PointsCost';
 import type { RequestOverrides } from '@app/components/RequestModal/AdvancedRequester';
 import AdvancedRequester from '@app/components/RequestModal/AdvancedRequester';
 import QuotaDisplay from '@app/components/RequestModal/QuotaDisplay';
+import { revalidatePoints } from '@app/hooks/usePoints';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -97,6 +99,7 @@ const MovieRequestModal = ({
         ignoreQuota: requestOverrides?.ignoreQuota,
         ...overrideParams,
       });
+      revalidatePoints();
       mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
       mutate('/api/v1/request/count');
 
@@ -151,6 +154,7 @@ const MovieRequestModal = ({
       const response = await axios.delete<MediaRequest>(
         `/api/v1/request/${editRequest?.id}`
       );
+      revalidatePoints();
       mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
       mutate('/api/v1/request/count');
 
@@ -189,6 +193,7 @@ const MovieRequestModal = ({
       if (alsoApproveRequest) {
         await axios.post(`/api/v1/request/${editRequest?.id}/approve`);
       }
+      revalidatePoints();
       mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
       mutate('/api/v1/request/count');
 
@@ -376,6 +381,7 @@ const MovieRequestModal = ({
           }}
         />
       )}
+      <PointsCost userId={requestOverrides?.user?.id} />
     </Modal>
   );
 };

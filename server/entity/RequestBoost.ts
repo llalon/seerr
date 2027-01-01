@@ -28,6 +28,9 @@ export class RequestBoost {
   @Column({ default: false })
   public isSuperBoost: boolean;
 
+  @Column({ type: 'varchar', nullable: true })
+  public pointsAttemptId: string | null;
+
   @ManyToOne(() => MediaRequest, { nullable: false, onDelete: 'CASCADE' })
   @Index()
   public request: MediaRequest;

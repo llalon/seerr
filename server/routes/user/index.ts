@@ -30,6 +30,7 @@ import gravatarUrl from 'gravatar-url';
 import { findIndex, sortBy } from 'lodash';
 import type { EntityManager } from 'typeorm';
 import { In, Not } from 'typeorm';
+import userPointsRoutes from './points';
 import userSettingsRoutes from './usersettings';
 
 const router = Router();
@@ -451,6 +452,7 @@ router.get<{ jellyfinUserId: string }>(
 );
 
 router.use('/:id/settings', userSettingsRoutes);
+router.use('/:id/points', userPointsRoutes);
 
 router.get<{ id: string }, UserRequestsResponse>(
   '/:id/requests',

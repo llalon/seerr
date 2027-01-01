@@ -23,14 +23,19 @@ import requestLock, {
   requestKey,
 } from '@server/utils/requestLock';
 import { Router } from 'express';
+import { randomUUID } from 'node:crypto';
 
 const requestBoostRoutes = Router();
 const boostRelations = {
   media: true,
   request: true,
+  requestedBy: true,
 } as const;
 
-function summarizeBoost(boost: RequestBoost): RequestBoostResponse {
+function summarizeBoost(
+  boost: RequestBoost,
+  showPayer = false
+): RequestBoostResponse {
   return {
     id: boost.id,
     requestId: boost.request.id,
@@ -39,6 +44,9 @@ function summarizeBoost(boost: RequestBoost): RequestBoostResponse {
     status: boost.status,
     waitingForItem: !getBoostTarget(boost.media, boost.is4k),
     canUpgrade: !boost.isSuperBoost,
+    ...(showPayer && boost.requestedBy
+      ? { requestedById: boost.requestedBy.id }
+      : {}),
   };
 }
 
@@ -57,7 +65,11 @@ requestBoostRoutes.get('/boost', async (req, res, next) => {
     relations: boostRelations,
     loadEagerRelations: false,
   });
-  return res.json(boosts.map(summarizeBoost));
+  return res.json(
+    boosts.map((boost) =>
+      summarizeBoost(boost, req.user?.hasPermission(Permission.MANAGE_REQUESTS))
+    )
+  );
 });
 
 requestBoostRoutes.post<
@@ -148,6 +160,7 @@ requestBoostRoutes.post<
           request: currentRequest,
           requestedBy: user,
           isSuperBoost,
+          pointsAttemptId: randomUUID(),
           ...review,
         });
         try {
@@ -161,7 +174,14 @@ requestBoostRoutes.post<
           }
           throw error;
         }
-        return res.status(existing ? 200 : 201).json(summarizeBoost(boost));
+        return res
+          .status(existing ? 200 : 201)
+          .json(
+            summarizeBoost(
+              boost,
+              req.user?.hasPermission(Permission.MANAGE_REQUESTS)
+            )
+          );
       }
     );
   });
@@ -214,14 +234,24 @@ requestBoostRoutes.put<
           boost.isSuperBoost !== isSuperBoost ||
           !boostStatusUpdates[boost.status].includes(status)
         ) {
-          return res.json(summarizeBoost(boost));
+          return res.json(
+            summarizeBoost(
+              boost,
+              req.user?.hasPermission(Permission.MANAGE_REQUESTS)
+            )
+          );
         }
         if (
           status === RequestBoostStatus.APPROVED &&
           (!getBoostTarget(boost.media, boost.is4k) ||
             !canBoostRequest(boost.request, boost.media))
         ) {
-          return res.json(summarizeBoost(boost));
+          return res.json(
+            summarizeBoost(
+              boost,
+              req.user?.hasPermission(Permission.MANAGE_REQUESTS)
+            )
+          );
         }
 
         // As with a normal request retry, record the manager performing the action.
@@ -229,7 +259,12 @@ requestBoostRoutes.put<
         boost.reviewedAt = new Date();
         boost.status = status;
         await boosts.save(boost);
-        return res.json(summarizeBoost(boost));
+        return res.json(
+          summarizeBoost(
+            boost,
+            req.user?.hasPermission(Permission.MANAGE_REQUESTS)
+          )
+        );
       }
     );
   }
@@ -280,7 +315,7 @@ requestBoostRoutes.delete(
             message: 'Could not remove the boost tag from Radarr or Sonarr.',
           });
         }
-        await boosts.delete(boost.id);
+        await boosts.remove(boost);
         return res.status(204).send();
       }
     );
