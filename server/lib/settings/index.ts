@@ -141,7 +141,6 @@ export interface MainSettings {
   cacheImages: boolean;
   defaultPermissions: number;
   defaultBoostPermissions: number;
-  points: PointsSettings;
   defaultQuotas: {
     movie: Quota;
     tv: Quota;
@@ -397,6 +396,7 @@ export interface AllSettings {
   jobs: Record<JobId, JobSettings>;
   network: NetworkSettings;
   metadataSettings: MetadataSettings;
+  points: PointsSettings;
   migrations: string[];
 }
 
@@ -421,7 +421,6 @@ class Settings {
         cacheImages: false,
         defaultPermissions: Permission.REQUEST,
         defaultBoostPermissions: 0,
-        points: { ...defaultPointsSettings },
         defaultQuotas: {
           movie: {},
           tv: {},
@@ -645,6 +644,7 @@ class Settings {
         },
         apiRequestTimeout: 10000,
       },
+      points: { ...defaultPointsSettings },
       migrations: [],
     };
     if (initialSettings) {
@@ -786,6 +786,14 @@ class Settings {
 
   set network(data: NetworkSettings) {
     this.data.network = mergeSettings(this.data.network, data);
+  }
+
+  get points(): PointsSettings {
+    return this.data.points;
+  }
+
+  set points(data: PointsSettings) {
+    this.data.points = mergeSettings(this.data.points, data);
   }
 
   get migrations(): string[] {

@@ -119,7 +119,12 @@ describe('Radarr Scanner', () => {
     );
     const boosts = getRepository(RequestBoost);
     const boost = await boosts.save(
-      new RequestBoost({ media, request, requestedBy })
+      new RequestBoost({
+        media,
+        request,
+        requestedBy,
+        pointsAttemptId: 'boost-attempt',
+      })
     );
     // Simulate a committed approval whose dispatch never ran.
     await boosts.update(boost.id, { status: RequestBoostStatus.APPROVED });

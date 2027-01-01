@@ -2,6 +2,7 @@ import { RequestBoostStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { RequestBoost } from '@server/entity/RequestBoost';
+import type { User } from '@server/entity/User';
 import type {
   RequestBoostBody,
   RequestBoostResponse,
@@ -34,7 +35,7 @@ const boostRelations = {
 
 function summarizeBoost(
   boost: RequestBoost,
-  showPayer = false
+  viewer?: User
 ): RequestBoostResponse {
   return {
     id: boost.id,
@@ -44,7 +45,7 @@ function summarizeBoost(
     status: boost.status,
     waitingForItem: !getBoostTarget(boost.media, boost.is4k),
     canUpgrade: !boost.isSuperBoost,
-    ...(showPayer && boost.requestedBy
+    ...(viewer?.hasPermission(Permission.MANAGE_REQUESTS)
       ? { requestedById: boost.requestedBy.id }
       : {}),
   };
@@ -65,11 +66,7 @@ requestBoostRoutes.get('/boost', async (req, res, next) => {
     relations: boostRelations,
     loadEagerRelations: false,
   });
-  return res.json(
-    boosts.map((boost) =>
-      summarizeBoost(boost, req.user?.hasPermission(Permission.MANAGE_REQUESTS))
-    )
-  );
+  return res.json(boosts.map((boost) => summarizeBoost(boost, req.user)));
 });
 
 requestBoostRoutes.post<
@@ -176,12 +173,7 @@ requestBoostRoutes.post<
         }
         return res
           .status(existing ? 200 : 201)
-          .json(
-            summarizeBoost(
-              boost,
-              req.user?.hasPermission(Permission.MANAGE_REQUESTS)
-            )
-          );
+          .json(summarizeBoost(boost, req.user));
       }
     );
   });
@@ -234,24 +226,14 @@ requestBoostRoutes.put<
           boost.isSuperBoost !== isSuperBoost ||
           !boostStatusUpdates[boost.status].includes(status)
         ) {
-          return res.json(
-            summarizeBoost(
-              boost,
-              req.user?.hasPermission(Permission.MANAGE_REQUESTS)
-            )
-          );
+          return res.json(summarizeBoost(boost, req.user));
         }
         if (
           status === RequestBoostStatus.APPROVED &&
           (!getBoostTarget(boost.media, boost.is4k) ||
             !canBoostRequest(boost.request, boost.media))
         ) {
-          return res.json(
-            summarizeBoost(
-              boost,
-              req.user?.hasPermission(Permission.MANAGE_REQUESTS)
-            )
-          );
+          return res.json(summarizeBoost(boost, req.user));
         }
 
         // As with a normal request retry, record the manager performing the action.
@@ -259,12 +241,7 @@ requestBoostRoutes.put<
         boost.reviewedAt = new Date();
         boost.status = status;
         await boosts.save(boost);
-        return res.json(
-          summarizeBoost(
-            boost,
-            req.user?.hasPermission(Permission.MANAGE_REQUESTS)
-          )
-        );
+        return res.json(summarizeBoost(boost, req.user));
       }
     );
   }

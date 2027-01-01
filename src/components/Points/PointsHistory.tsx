@@ -50,7 +50,7 @@ const PointsHistory = ({ userId }: { userId: number }) => {
   const { balance } = usePoints(userId);
   const [page, setPage] = useState(1);
   const [showAdjustModal, setShowAdjustModal] = useState(false);
-  const { data, error, mutate } = useSWR<PointsTransactionsResponse>(
+  const { data, error } = useSWR<PointsTransactionsResponse>(
     user && (own || admin)
       ? `/api/v1/user/${userId}/points/transactions?skip=${(page - 1) * PAGE_SIZE}&take=${PAGE_SIZE}`
       : null
@@ -75,7 +75,6 @@ const PointsHistory = ({ userId }: { userId: number }) => {
           onComplete={() => {
             setShowAdjustModal(false);
             setPage(1);
-            void mutate();
           }}
         />
       </Transition>

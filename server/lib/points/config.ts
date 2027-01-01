@@ -1,6 +1,5 @@
+import { MAX_POINTS } from '@server/constants/points';
 import { z } from 'zod';
-
-export const MAX_POINTS = 2147483647;
 
 export const pointsSettingsSchema = z.object({
   requestCost: z.number().int().min(0).max(MAX_POINTS),

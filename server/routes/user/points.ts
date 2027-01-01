@@ -1,3 +1,4 @@
+import { MAX_POINTS } from '@server/constants/points';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
 import type {
@@ -7,8 +8,8 @@ import type {
   PointsTransactionsResponse,
 } from '@server/interfaces/api/pointsInterfaces';
 import { Permission } from '@server/lib/permissions';
-import pointsService, { getPointsSettings } from '@server/lib/points';
-import { MAX_POINTS } from '@server/lib/points/config';
+import pointsService from '@server/lib/points';
+import { getSettings } from '@server/lib/settings';
 import { isAuthenticated } from '@server/middleware/auth';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -54,7 +55,7 @@ userPointsRoutes.get<{ id: string }, PointsBalanceResponse>(
   '/',
   async (req, res) => {
     return res.status(200).json({
-      ...getPointsSettings(),
+      ...getSettings().points,
       balance: await pointsService.getBalance(Number(req.params.id)),
     });
   }

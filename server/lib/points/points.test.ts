@@ -4,31 +4,32 @@ import {
   MediaType,
   RequestBoostStatus,
 } from '@server/constants/media';
-import dataSource from '@server/datasource';
-import Media from '@server/entity/Media';
-import { MediaRequest } from '@server/entity/MediaRequest';
 import {
   PointSourceType,
   PointTransactionType,
-} from '@server/entity/PointTransaction';
+} from '@server/constants/points';
+import dataSource from '@server/datasource';
+import Media from '@server/entity/Media';
+import { MediaRequest } from '@server/entity/MediaRequest';
 import { RequestBoost } from '@server/entity/RequestBoost';
 import { User } from '@server/entity/User';
 import { getSettings } from '@server/lib/settings';
+import { AddRequestBoost1798404486000 } from '@server/migration/sqlite/1798404486000-AddRequestBoost';
 import { AddPointTransaction1798468607001 } from '@server/migration/sqlite/1798468607001-AddPointTransaction';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { DataSource } from 'typeorm';
 import { defaultPointsSettings } from './config';
-import pointsService, { getPointsSettings } from './index';
+import pointsService from './index';
 
 setupTestDb();
 
 beforeEach(() => {
-  getSettings().main.points = { ...defaultPointsSettings };
+  getSettings().points = { ...defaultPointsSettings };
 });
 afterEach(() => {
-  getSettings().main.points = { ...defaultPointsSettings };
+  getSettings().points = { ...defaultPointsSettings };
 });
 
 const charge = {
@@ -72,7 +73,7 @@ describe('points ledger', () => {
     await pointsService.charge(charge, dataSource.manager);
     await pointsService.charge(charge, dataSource.manager);
     assert.equal(await pointsService.getBalance(2), -10);
-    getSettings().main.points.requestCost = 20;
+    getSettings().points.requestCost = 20;
     await pointsService.refund(charge.sourceAttemptId, dataSource.manager);
     await pointsService.refund(charge.sourceAttemptId, dataSource.manager);
     assert.equal(await pointsService.getBalance(2), 0);
@@ -80,7 +81,7 @@ describe('points ledger', () => {
   });
 
   it('does not charge free requests or create unearned refunds', async () => {
-    getSettings().main.points.requestCost = 0;
+    getSettings().points.requestCost = 0;
     await pointsService.charge(charge, dataSource.manager);
     await pointsService.refund(charge.sourceAttemptId, dataSource.manager);
     assert.equal((await pointsService.getTransactions(2)).pageInfo.results, 0);
@@ -121,13 +122,13 @@ describe('points request and boost lifecycle', () => {
     assert.equal((await pointsService.getTransactions(2)).pageInfo.results, 2);
   });
 
-  it('charges new requests and boosts even with a legacy disabled setting', async (t) => {
+  it('charges new requests and boosts at their configured prices', async (t) => {
     t.mock.method(MediaRequest, 'sendNotification', async () => undefined);
-    Object.assign(getSettings().main.points, { enabled: false });
-    assert.deepEqual(getPointsSettings(), defaultPointsSettings);
+    getSettings().points.requestCost = 12;
+    getSettings().points.boostCost = 7;
 
     const request = await seedRequest();
-    assert.equal(await pointsService.getBalance(2), -10);
+    assert.equal(await pointsService.getBalance(2), -12);
     await dataSource.getRepository(RequestBoost).save(
       new RequestBoost({
         request,
@@ -136,10 +137,51 @@ describe('points request and boost lifecycle', () => {
         isSuperBoost: false,
         is4k: false,
         status: RequestBoostStatus.PENDING,
-        pointsAttemptId: 'legacy-disabled-boost',
+        pointsAttemptId: 'boost-attempt',
+      })
+    );
+    assert.equal(await pointsService.getBalance(2), -19);
+  });
+
+  it('refunds pending charges when their media is removed through a cascade', async (t) => {
+    t.mock.method(MediaRequest, 'sendNotification', async () => undefined);
+    const request = await seedRequest();
+    await dataSource.getRepository(RequestBoost).save(
+      new RequestBoost({
+        request,
+        media: request.media,
+        requestedBy: request.requestedBy,
+        status: RequestBoostStatus.PENDING,
+        pointsAttemptId: 'pending-boost',
       })
     );
     assert.equal(await pointsService.getBalance(2), -15);
+    await dataSource.getRepository(Media).remove(request.media);
+    assert.equal(await pointsService.getBalance(2), 0);
+    assert.equal((await pointsService.getTransactions(2)).pageInfo.results, 4);
+  });
+
+  it('does not refund an approved request when it is removed, but refunds its pending boost', async (t) => {
+    t.mock.method(MediaRequest, 'sendNotification', async () => undefined);
+    const request = await seedRequest();
+    await dataSource
+      .getRepository(MediaRequest)
+      .update(request.id, { status: MediaRequestStatus.APPROVED });
+    await dataSource.getRepository(RequestBoost).save(
+      new RequestBoost({
+        request,
+        media: request.media,
+        requestedBy: request.requestedBy,
+        status: RequestBoostStatus.PENDING,
+        pointsAttemptId: 'pending-boost',
+      })
+    );
+    const approved = await dataSource
+      .getRepository(MediaRequest)
+      .findOneByOrFail({ id: request.id });
+    assert.equal(await pointsService.getBalance(2), -15);
+    await dataSource.getRepository(MediaRequest).remove(approved);
+    assert.equal(await pointsService.getBalance(2), -10);
   });
 
   it('charges the full upgraded boost, refunds the prior pending attempt and refunds the upgrade on decline', async (t) => {
@@ -202,29 +244,32 @@ async function seedRequest() {
 }
 
 describe('points sqlite migration', () => {
-  it('creates and reverses the ledger and Boost attempt column', async () => {
+  it('creates the Boost table with a required attempt ID and a separate ledger', async () => {
     const db = await new DataSource({
       type: 'sqlite',
       database: ':memory:',
     }).initialize();
     try {
       const runner = db.createQueryRunner();
-      await runner.query(
-        'CREATE TABLE "request_boost" ("id" integer PRIMARY KEY)'
-      );
+      const boostMigration = new AddRequestBoost1798404486000();
+      await boostMigration.up(runner);
       const migration = new AddPointTransaction1798468607001();
       await migration.up(runner);
       assert.equal(await runner.hasTable('point_transaction'), true);
       assert.equal(
-        await runner.hasColumn('request_boost', 'pointsAttemptId'),
-        true
+        (await runner.getTable('request_boost'))?.findColumnByName(
+          'pointsAttemptId'
+        )?.isNullable,
+        false
       );
       await migration.down(runner);
       assert.equal(await runner.hasTable('point_transaction'), false);
       assert.equal(
         await runner.hasColumn('request_boost', 'pointsAttemptId'),
-        false
+        true
       );
+      await boostMigration.down(runner);
+      assert.equal(await runner.hasTable('request_boost'), false);
       await runner.release();
     } finally {
       await db.destroy();

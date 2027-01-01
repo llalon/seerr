@@ -8,6 +8,6 @@ A submission is charged immediately and refunded if it is declined or deleted wh
 
 A Super Boost upgrade costs the full Super Boost price. An existing pending Boost that is replaced is refunded to its original payer. An approved Boost is not refunded when upgraded.
 
-Existing balances and transaction history are preserved on upgrade. Requests and boosts submitted before points became active are not charged retroactively. Changing a price does not affect existing charges or refunds.
+When installing this fork on an existing upstream Seerr database, all users start with zero points. Existing requests are not charged retroactively. Changing a price does not affect existing charges or refunds.
 
 There are no automatic allowances, point transfers, or spending limits.

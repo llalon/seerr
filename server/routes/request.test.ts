@@ -1369,6 +1369,7 @@ describe('Request boosts', () => {
         request: original,
         media: original.media,
         requestedBy: original.requestedBy,
+        pointsAttemptId: 'boost-attempt',
       })
     );
 
@@ -1960,7 +1961,10 @@ describe('Request boosts', () => {
     const visible = await booster
       .get(`/request/boost?mediaId=${original.media.id}`)
       .expect(200);
-    assert.deepEqual(visible.body, [{ ...declined.body, canUpgrade: false }]);
+    // Only request managers receive the Boost payer ID for balance review.
+    const { requestedById, ...publicBoost } = declined.body;
+    assert.equal(requestedById, requester.id);
+    assert.deepEqual(visible.body, [{ ...publicBoost, canUpgrade: false }]);
     assert.equal(await getRepository(RequestBoost).count(), 1);
   });
 
@@ -1973,6 +1977,7 @@ describe('Request boosts', () => {
         media: original.media,
         request: original,
         requestedBy: original.requestedBy,
+        pointsAttemptId: 'boost-attempt',
         status: RequestBoostStatus.APPLIED,
         serviceId: 0,
         externalServiceId: 50,
@@ -2021,6 +2026,7 @@ describe('Request boosts', () => {
         media: series.media,
         request: series,
         requestedBy: series.requestedBy,
+        pointsAttemptId: 'boost-attempt',
         is4k: true,
         isSuperBoost: true,
         status: RequestBoostStatus.PENDING,
@@ -2070,6 +2076,7 @@ describe('Request boosts', () => {
         media: original.media,
         request: original,
         requestedBy: original.requestedBy,
+        pointsAttemptId: 'boost-attempt',
         isSuperBoost: true,
         status: RequestBoostStatus.APPROVED,
         serviceId: 0,

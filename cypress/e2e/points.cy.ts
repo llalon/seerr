@@ -17,7 +17,7 @@ describe('Points', () => {
     }).as('getPoints');
   };
 
-  it('configures prices without a feature toggle', () => {
+  it('configures request and Boost prices', () => {
     cy.intercept('GET', '/api/v1/settings/points', pointsSettings).as(
       'getPointsSettings'
     );
@@ -26,7 +26,6 @@ describe('Points', () => {
     );
     cy.visit('/settings/points');
     cy.wait('@getPointsSettings');
-    cy.get('#enabled').should('not.exist');
     cy.get('#requestCost')
       .should('not.be.disabled')
       .and('have.attr', 'inputmode', 'numeric');
@@ -76,7 +75,7 @@ describe('Points', () => {
       cy.intercept('GET', '/api/v1/request?*', requests).as('getRequests');
       cy.intercept('GET', '/api/v1/request/101', requests.results[0]);
     });
-    cy.intercept('GET', '/api/v1/request/boost?mediaId=201', []).as(
+    cy.intercept('GET', '/api/v1/request/boost?mediaId=201', { body: [] }).as(
       'getBoosts'
     );
     cy.intercept('POST', '/api/v1/request/101/boost', {
@@ -143,7 +142,7 @@ describe('Points', () => {
       .should('deep.equal', { amount: 25, description: 'Manual award' });
   });
 
-  it('shows the points balance without a public settings flag', () => {
+  it('shows the signed-in user’s points balance', () => {
     stubPoints();
     cy.visit('/');
     cy.wait('@getPoints');

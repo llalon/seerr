@@ -1,7 +1,7 @@
 import type {
   PointSourceType,
   PointTransactionType,
-} from '@server/entity/PointTransaction';
+} from '@server/constants/points';
 import type { PointsSettings } from '@server/lib/points/config';
 import type { PaginatedResponse } from './common';
 

@@ -324,6 +324,7 @@ describe('Sonarr Scanner', () => {
         media: request.media,
         request,
         requestedBy: request.requestedBy,
+        pointsAttemptId: 'boost-attempt',
         isSuperBoost: true,
       })
     );

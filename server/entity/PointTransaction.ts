@@ -1,18 +1,9 @@
+import type {
+  PointSourceType,
+  PointTransactionType,
+} from '@server/constants/points';
 import { DbAwareColumn } from '@server/utils/DbColumnHelper';
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-
-export enum PointTransactionType {
-  GRANT = 'grant',
-  DEDUCTION = 'deduction',
-  CHARGE = 'charge',
-  REFUND = 'refund',
-}
-
-export enum PointSourceType {
-  REQUEST = 'request',
-  BOOST = 'boost',
-  SUPER_BOOST = 'superBoost',
-}
 
 @Entity()
 @Index('IDX_point_transaction_user', ['userId', 'id'])

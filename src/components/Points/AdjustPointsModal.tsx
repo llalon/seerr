@@ -3,7 +3,7 @@ import { revalidatePoints } from '@app/hooks/usePoints';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { MAX_POINTS } from '@server/lib/points/config';
+import { MAX_POINTS } from '@server/constants/points';
 import axios from 'axios';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';

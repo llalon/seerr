@@ -2,13 +2,14 @@ import {
   MediaRequestStatus,
   RequestBoostStatus,
 } from '@server/constants/media';
+import {
+  MAX_POINTS,
+  PointSourceType,
+  PointTransactionType,
+} from '@server/constants/points';
 import dataSource from '@server/datasource';
 import { MediaRequest } from '@server/entity/MediaRequest';
-import {
-  PointSourceType,
-  PointTransaction,
-  PointTransactionType,
-} from '@server/entity/PointTransaction';
+import { PointTransaction } from '@server/entity/PointTransaction';
 import { RequestBoost } from '@server/entity/RequestBoost';
 import type {
   PointTransactionResponse,
@@ -16,7 +17,6 @@ import type {
 } from '@server/interfaces/api/pointsInterfaces';
 import { getSettings } from '@server/lib/settings';
 import type { EntityManager } from 'typeorm';
-import { MAX_POINTS, defaultPointsSettings } from './config';
 
 interface Charge {
   userId: number;
@@ -26,13 +26,7 @@ interface Charge {
   createdBy?: number;
 }
 
-export function getPointsSettings() {
-  const { requestCost, boostCost, superBoostCost } =
-    getSettings().main.points ?? defaultPointsSettings;
-  return { requestCost, boostCost, superBoostCost };
-}
-
-export function requestAttemptId(requestId: number) {
+function requestAttemptId(requestId: number) {
   return `request:${requestId}`;
 }
 
@@ -134,11 +128,7 @@ class PointsService {
     );
   }
 
-  public async chargeBoost(
-    boost: Partial<RequestBoost>,
-    manager: EntityManager
-  ) {
-    if (!boost.pointsAttemptId || !boost.id || !boost.requestedBy?.id) return;
+  public async chargeBoost(boost: RequestBoost, manager: EntityManager) {
     await this.charge(
       {
         userId: boost.requestedBy.id,
@@ -164,11 +154,11 @@ class PointsService {
   }
 
   public async refundPendingBoost(
-    boost: Partial<RequestBoost>,
+    boost: RequestBoost,
     manager: EntityManager,
     createdBy?: number
   ) {
-    if (boost.status === RequestBoostStatus.PENDING && boost.pointsAttemptId) {
+    if (boost.status === RequestBoostStatus.PENDING) {
       await this.refund(boost.pointsAttemptId, manager, createdBy);
     }
   }
@@ -204,7 +194,7 @@ class PointsService {
   }
 
   public async charge(charge: Charge, manager: EntityManager) {
-    const settings = getPointsSettings();
+    const settings = getSettings().points;
     const cost = {
       [PointSourceType.REQUEST]: settings.requestCost,
       [PointSourceType.BOOST]: settings.boostCost,

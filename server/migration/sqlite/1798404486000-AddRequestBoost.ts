@@ -8,6 +8,7 @@ export class AddRequestBoost1798404486000 implements MigrationInterface {
       "id" integer PRIMARY KEY AUTOINCREMENT NOT NULL,
       "is4k" boolean NOT NULL DEFAULT (0),
       "isSuperBoost" boolean NOT NULL DEFAULT (0),
+      "pointsAttemptId" varchar NOT NULL,
       "reviewedAt" datetime,
       "status" integer NOT NULL DEFAULT (1),
       "serviceId" integer,

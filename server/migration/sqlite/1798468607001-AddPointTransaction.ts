@@ -4,9 +4,6 @@ export class AddPointTransaction1798468607001 implements MigrationInterface {
   name = 'AddPointTransaction1798468607001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      'ALTER TABLE "request_boost" ADD COLUMN "pointsAttemptId" varchar'
-    );
     await queryRunner.query(`CREATE TABLE "point_transaction" (
       "id" integer PRIMARY KEY AUTOINCREMENT NOT NULL,
       "userId" integer NOT NULL,
@@ -36,8 +33,5 @@ export class AddPointTransaction1798468607001 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query('DROP TABLE "point_transaction"');
-    await queryRunner.query(
-      'ALTER TABLE "request_boost" DROP COLUMN "pointsAttemptId"'
-    );
   }
 }

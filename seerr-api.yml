@@ -275,8 +275,6 @@ components:
         defaultPermissions:
           type: number
           example: 32
-        points:
-          $ref: '#/components/schemas/PointsSettings'
         defaultBoostPermissions:
           $ref: '#/components/schemas/BoostPermissions'
         enableSpecialEpisodes:
@@ -2361,96 +2359,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PointsSettings'
-  /user/{userId}/points/transactions:
-    parameters:
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-    get:
-      summary: Get points transaction history
-      tags: [users]
-      parameters:
-        - name: skip
-          in: query
-          schema:
-            type: integer
-            minimum: 0
-            default: 0
-        - name: take
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 25
-      responses:
-        '200':
-          description: Points transaction history
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PointTransactions'
-  /user/{userId}/points:
-    parameters:
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-    get:
-      summary: Get user points balance
-      tags: [users]
-      responses:
-        '200':
-          description: User balance
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/PointsSettings'
-                  - $ref: '#/components/schemas/PointsBalance'
-  /user/{userId}/points/adjust:
-    parameters:
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-    post:
-      summary: Adjust user points balance
-      tags: [users]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [amount]
-              properties:
-                amount:
-                  type: integer
-                  minimum: -2147483647
-                  maximum: 2147483647
-                description:
-                  type: string
-                  maxLength: 500
-      responses:
-        '201':
-          description: Adjustment created
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  transaction:
-                    $ref: '#/components/schemas/PointTransaction'
-                  balance:
-                    type: integer
   /settings/main:
     get:
       summary: Get main settings
@@ -4989,6 +4897,96 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/MediaRequest'
+  /user/{userId}/points/transactions:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      summary: Get points transaction history
+      tags: [users]
+      parameters:
+        - name: skip
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: take
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        '200':
+          description: Points transaction history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointTransactions'
+  /user/{userId}/points:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      summary: Get user points balance
+      tags: [users]
+      responses:
+        '200':
+          description: User balance
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PointsSettings'
+                  - $ref: '#/components/schemas/PointsBalance'
+  /user/{userId}/points/adjust:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      summary: Adjust user points balance
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount:
+                  type: integer
+                  minimum: -2147483647
+                  maximum: 2147483647
+                description:
+                  type: string
+                  maxLength: 500
+      responses:
+        '201':
+          description: Adjustment created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transaction:
+                    $ref: '#/components/schemas/PointTransaction'
+                  balance:
+                    type: integer
   /user/{userId}/quota:
     get:
       summary: Get quotas for a specific user

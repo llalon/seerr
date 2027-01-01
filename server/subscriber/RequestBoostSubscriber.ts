@@ -31,8 +31,7 @@ export class RequestBoostSubscriber implements EntitySubscriberInterface<Request
   public async beforeUpdate(event: UpdateEvent<RequestBoost>): Promise<void> {
     const previous = event.databaseEntity;
     if (
-      previous?.pointsAttemptId &&
-      previous.status === RequestBoostStatus.PENDING &&
+      previous?.status === RequestBoostStatus.PENDING &&
       (event.entity?.status === RequestBoostStatus.DECLINED ||
         event.updatedColumns.some(
           (column) => column.propertyName === 'pointsAttemptId'
@@ -53,7 +52,10 @@ export class RequestBoostSubscriber implements EntitySubscriberInterface<Request
         (column) => column.propertyName === 'pointsAttemptId'
       )
     ) {
-      await pointsService.chargeBoost(event.entity, event.manager);
+      await pointsService.chargeBoost(
+        event.entity as RequestBoost,
+        event.manager
+      );
     }
     this.onApproval(event.entity, event.queryRunner);
   }

@@ -10,11 +10,7 @@ export function usePoints(userId?: number) {
     { refreshInterval: 30000 }
   );
   const other = useSWR<PointsBalanceResponse>(
-    user &&
-      !own &&
-      hasPermission([Permission.ADMIN, Permission.MANAGE_REQUESTS], {
-        type: 'or',
-      })
+    user && !own && hasPermission(Permission.MANAGE_REQUESTS)
       ? `/api/v1/user/${userId}/points`
       : null
   );

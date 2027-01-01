@@ -1,4 +1,3 @@
-import { getPointsSettings } from '@server/lib/points';
 import type { PointsSettings } from '@server/lib/points/config';
 import { pointsSettingsSchema } from '@server/lib/points/config';
 import { getSettings } from '@server/lib/settings';
@@ -7,7 +6,7 @@ import { Router } from 'express';
 const pointsSettingsRoutes = Router();
 
 pointsSettingsRoutes.get<unknown, PointsSettings>('/', (_req, res) =>
-  res.json(getPointsSettings())
+  res.json(getSettings().points)
 );
 
 pointsSettingsRoutes.post<unknown, PointsSettings, PointsSettings>(
@@ -18,9 +17,9 @@ pointsSettingsRoutes.post<unknown, PointsSettings, PointsSettings>(
       return next({ status: 400, message: 'Invalid points settings.' });
 
     const settings = getSettings();
-    settings.main.points = parsed.data;
+    settings.points = parsed.data;
     await settings.save();
-    return res.json(settings.main.points);
+    return res.json(settings.points);
   }
 );
 
