@@ -4,6 +4,16 @@ export class AddPointTransaction1798468607001 implements MigrationInterface {
   name = 'AddPointTransaction1798468607001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      'ALTER TABLE "request_boost" ADD COLUMN "pointsAttemptId" varchar'
+    );
+    // Assign existing Boosts an attempt ID without creating a points charge.
+    await queryRunner.query(
+      `UPDATE "request_boost" SET "pointsAttemptId" = 'boost:' || CAST("id" AS varchar)`
+    );
+    await queryRunner.query(
+      'ALTER TABLE "request_boost" ALTER COLUMN "pointsAttemptId" SET NOT NULL'
+    );
     await queryRunner.query(`CREATE TABLE "point_transaction" (
       "id" SERIAL NOT NULL,
       "userId" integer NOT NULL,
@@ -34,5 +44,8 @@ export class AddPointTransaction1798468607001 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query('DROP TABLE "point_transaction"');
+    await queryRunner.query(
+      'ALTER TABLE "request_boost" DROP COLUMN "pointsAttemptId"'
+    );
   }
 }

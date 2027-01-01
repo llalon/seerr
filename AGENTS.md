@@ -1,5 +1,4 @@
 <!-- BEGIN:nextjs-agent-rules -->
-
 ## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
@@ -32,11 +31,13 @@ This is a personal fork of Seerr, maintained for project-specific customizations
 
 ## Migrations and compatibility
 
-- **Never support intermediate development versions of an unreleased feature.** The entire personal fork is currently unreleased, including Boosts, branding, and Points. Do not add cleanup migrations, legacy configuration fallbacks, compatibility shims, dual-read/write paths, or special test fixtures for earlier iterations of any fork-only feature, including when a new fork feature depends on another unreleased fork feature.
-- If an unreleased feature changes its schema or configuration, update that feature's original definitions and migrations directly. Delete obsolete code and tests instead of preserving them through a compatibility layer.
-- Preserve the ability to upgrade from existing supported, released upstream Seerr installations. Use Seerr's normal migration mechanisms for actual upgrades: TypeORM schema migrations in `server/migration/` for database changes (including both SQLite and PostgreSQL), and the existing settings mechanism for genuine settings migrations when needed.
+- **Never support intermediate development versions of unreleased changes.** The `develop` branch is the release branch for this fork. Use pull requests merged into `develop` to determine what is released, rather than the deployment status of individual features.
+- Changes that have not yet been merged into `develop` are unreleased. Do not add cleanup migrations, legacy configuration fallbacks, compatibility shims, dual-read/write paths, or special test fixtures for earlier iterations of those changes.
+- If an unreleased change modifies its schema or configuration, update its original definitions and migrations directly. Delete obsolete code and tests instead of preserving them through a compatibility layer.
+- Once a PR has been merged into `develop`, treat its migrations and persisted data structures as released. Never rewrite a migration that has been merged into `develop`, even if the change has not been included in a public release or deployed to production.
+- Preserve the ability to upgrade from existing supported upstream Seerr installations and previously released fork versions. Use Seerr's normal migration mechanisms for actual upgrades: TypeORM schema migrations in `server/migration/` for database changes (including both SQLite and PostgreSQL), and the existing settings mechanism for genuine settings migrations when needed.
 - Do not use settings migrations as a substitute for database migrations. Do not introduce a settings migration when normal settings defaults and merging are sufficient.
-- Do not retroactively migrate historical data or change its meaning unless the feature requires it. A nullable field for records that legitimately predate a released feature is different from a compatibility shim for an intermediate development version.
+- Do not retroactively migrate historical data or change its meaning unless the feature requires it. A nullable field for records that legitimately predate a released change is different from a compatibility shim for an intermediate development version.
 - Never reset or modify the developer's existing database or configuration just to accommodate an intermediate version. Explain if an unreleased change requires recreating a disposable development database or re-entering settings.
 
 ## Frontend and UI
@@ -89,7 +90,7 @@ Preserve these decisions when maintaining the associated features. They are not 
 - Points are an integral, always-active feature of this fork, not an optional feature toggle.
 - Points are awarded or deducted manually by administrators. All users start with zero points, and every user may have a negative balance. No spending limit, special overdraft permission, or insufficient-balance rejection.
 - Charge on submission and refund when a pending request or boost is declined or deleted. Do not implement a reserve-then-consume system. Preserve the original payer and charge amount when issuing refunds; do not double-charge or double-refund.
-- Do not charge requests already present in an upstream Seerr database retroactively. Every Boost must have a valid points submission ID from its creation; there is no compatibility path for Boosts from pre-Points development versions. Preserve the existing request and Boost permissions, quotas, and approval requirements.
+- Do not charge existing requests or Boosts retroactively. Points migrations must preserve existing data from changes already merged into `develop`, including Boosts, and assign submission IDs where necessary without adding ledger charges. Newly submitted Boosts must have a valid points submission ID from their creation. Preserve the existing request and Boost permissions, quotas, and approval requirements.
 - Keep costs configurable using the dedicated Points settings section. Use simple flat prices and allow zero-cost actions.
 
 ## Scope of this fork

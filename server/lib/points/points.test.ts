@@ -143,6 +143,39 @@ describe('points request and boost lifecycle', () => {
     assert.equal(await pointsService.getBalance(2), -19);
   });
 
+  it('does not refund an existing uncharged Boost and charges a new submission', async (t) => {
+    t.mock.method(MediaRequest, 'sendNotification', async () => undefined);
+    const request = await seedRequest();
+    const repo = dataSource.getRepository(RequestBoost);
+    // Represent a Boost preserved by the Points migration, with no ledger charge.
+    const { identifiers } = await repo
+      .createQueryBuilder()
+      .insert()
+      .values({
+        media: request.media,
+        request,
+        requestedBy: request.requestedBy,
+        pointsAttemptId: 'boost:1',
+        status: RequestBoostStatus.PENDING,
+      })
+      .callListeners(false)
+      .execute();
+    const boost = await repo.findOneOrFail({
+      where: { id: identifiers[0].id },
+      relations: { requestedBy: true },
+    });
+    assert.equal(await pointsService.getBalance(2), -10);
+    boost.status = RequestBoostStatus.DECLINED;
+    await repo.save(boost);
+    assert.equal(await pointsService.getBalance(2), -10);
+    boost.status = RequestBoostStatus.PENDING;
+    boost.pointsAttemptId = 'new-boost-attempt';
+    await repo.save(boost);
+    assert.equal(await pointsService.getBalance(2), -15);
+    await repo.remove(boost);
+    assert.equal(await pointsService.getBalance(2), -10);
+  });
+
   it('refunds pending charges when their media is removed through a cascade', async (t) => {
     t.mock.method(MediaRequest, 'sendNotification', async () => undefined);
     const request = await seedRequest();
@@ -244,30 +277,82 @@ async function seedRequest() {
 }
 
 describe('points sqlite migration', () => {
-  it('creates the Boost table with a required attempt ID and a separate ledger', async () => {
+  it('preserves deployed Boosts, assigns attempt IDs without charges, and reverses cleanly', async () => {
     const db = await new DataSource({
       type: 'sqlite',
       database: ':memory:',
     }).initialize();
     try {
       const runner = db.createQueryRunner();
+      for (const table of ['media', 'media_request', 'user']) {
+        await runner.query(
+          `CREATE TABLE "${table}" ("id" integer PRIMARY KEY)`
+        );
+        await runner.query(`INSERT INTO "${table}" ("id") VALUES (1), (2)`);
+      }
       const boostMigration = new AddRequestBoost1798404486000();
       await boostMigration.up(runner);
+      await runner.query(`INSERT INTO "request_boost"
+        ("id", "mediaId", "requestId", "requestedById", "is4k", "isSuperBoost", "status", "reviewedById", "serviceId", "externalServiceId")
+        VALUES (1, 1, 1, 2, 0, 0, ${RequestBoostStatus.PENDING}, NULL, NULL, NULL),
+               (2, 1, 2, 1, 1, 1, ${RequestBoostStatus.APPLIED}, 2, 0, 50)`);
+      const originalRows = await runner.query(
+        'SELECT * FROM "request_boost" ORDER BY "id"'
+      );
+      const originalTable = await runner.getTable('request_boost');
+      assert.equal(
+        await runner.hasColumn('request_boost', 'pointsAttemptId'),
+        false
+      );
       const migration = new AddPointTransaction1798468607001();
       await migration.up(runner);
       assert.equal(await runner.hasTable('point_transaction'), true);
+      assert.deepEqual(
+        await runner.query('SELECT * FROM "point_transaction"'),
+        []
+      );
+      const migratedTable = await runner.getTable('request_boost');
       assert.equal(
-        (await runner.getTable('request_boost'))?.findColumnByName(
-          'pointsAttemptId'
-        )?.isNullable,
+        migratedTable?.findColumnByName('pointsAttemptId')?.isNullable,
         false
+      );
+      assert.deepEqual(
+        await runner.query('SELECT * FROM "request_boost" ORDER BY "id"'),
+        originalRows.map((row: { id: number }) => ({
+          ...row,
+          pointsAttemptId: `boost:${row.id}`,
+        }))
+      );
+      assert.deepEqual(
+        migratedTable?.indices.map(({ name }) => name).sort(),
+        originalTable?.indices.map(({ name }) => name).sort()
+      );
+      assert.equal(
+        migratedTable?.foreignKeys.length,
+        originalTable?.foreignKeys.length
+      );
+      assert.equal(
+        migratedTable?.uniques.length,
+        originalTable?.uniques.length
+      );
+      assert.deepEqual(await runner.query('PRAGMA foreign_key_check'), []);
+      await assert.rejects(
+        runner.query(
+          'INSERT INTO "request_boost" ("mediaId", "requestId", "requestedById") VALUES (2, 2, 2)'
+        ),
+        /NOT NULL constraint failed: request_boost.pointsAttemptId/
       );
       await migration.down(runner);
       assert.equal(await runner.hasTable('point_transaction'), false);
       assert.equal(
         await runner.hasColumn('request_boost', 'pointsAttemptId'),
-        true
+        false
       );
+      assert.deepEqual(
+        await runner.query('SELECT * FROM "request_boost" ORDER BY "id"'),
+        originalRows
+      );
+      assert.deepEqual(await runner.query('PRAGMA foreign_key_check'), []);
       await boostMigration.down(runner);
       assert.equal(await runner.hasTable('request_boost'), false);
       await runner.release();
