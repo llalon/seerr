@@ -45,6 +45,7 @@ import { z } from 'zod';
 import applicationLogoRoutes from './applicationLogo';
 import metadataRoutes from './metadata';
 import notificationRoutes from './notifications';
+import pointsSettingsRoutes from './points';
 import radarrRoutes from './radarr';
 import sonarrRoutes from './sonarr';
 
@@ -53,6 +54,7 @@ const settingsRoutes = Router();
 settingsRoutes.use(APPLICATION_LOGO_SETTINGS_PATH, applicationLogoRoutes);
 settingsRoutes.use('/notifications', notificationRoutes);
 settingsRoutes.use('/radarr', radarrRoutes);
+settingsRoutes.use('/points', pointsSettingsRoutes);
 settingsRoutes.use('/sonarr', sonarrRoutes);
 settingsRoutes.use('/discover', discoverSettingRoutes);
 settingsRoutes.use('/metadatas', metadataRoutes);

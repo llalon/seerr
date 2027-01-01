@@ -10,6 +10,7 @@ import { useIntl } from 'react-intl';
 const messages = defineMessages('components.Settings', {
   menuGeneralSettings: 'General',
   menuUsers: 'Users',
+  menuPoints: 'Points',
   menuPlexSettings: 'Plex',
   menuJellyfinSettings: '{mediaServerName}',
   menuServices: 'Services',
@@ -38,6 +39,11 @@ const SettingsLayout = ({ children }: SettingsLayoutProps) => {
       text: intl.formatMessage(messages.menuUsers),
       route: '/settings/users',
       regex: /^\/settings\/users/,
+    },
+    {
+      text: intl.formatMessage(messages.menuPoints),
+      route: '/settings/points',
+      regex: /^\/settings\/points/,
     },
     settings.currentSettings.mediaServerType === MediaServerType.PLEX
       ? {

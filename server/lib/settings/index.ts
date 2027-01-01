@@ -1,5 +1,9 @@
 import { MediaServerType } from '@server/constants/server';
 import { Permission } from '@server/lib/permissions';
+import {
+  defaultPointsSettings,
+  type PointsSettings,
+} from '@server/lib/points/config';
 import { runMigrations } from '@server/lib/settings/migrator';
 import type { AvailableLocale } from '@server/types/languages';
 import { writeFileAtomic } from '@server/utils/writeFileAtomic';
@@ -392,6 +396,7 @@ export interface AllSettings {
   jobs: Record<JobId, JobSettings>;
   network: NetworkSettings;
   metadataSettings: MetadataSettings;
+  points: PointsSettings;
   migrations: string[];
 }
 
@@ -639,6 +644,7 @@ class Settings {
         },
         apiRequestTimeout: 10000,
       },
+      points: { ...defaultPointsSettings },
       migrations: [],
     };
     if (initialSettings) {
@@ -780,6 +786,14 @@ class Settings {
 
   set network(data: NetworkSettings) {
     this.data.network = mergeSettings(this.data.network, data);
+  }
+
+  get points(): PointsSettings {
+    return this.data.points;
+  }
+
+  set points(data: PointsSettings) {
+    this.data.points = mergeSettings(this.data.points, data);
   }
 
   get migrations(): string[] {

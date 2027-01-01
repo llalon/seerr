@@ -46,4 +46,5 @@ export interface RequestBoostResponse {
   status: RequestBoostStatus;
   waitingForItem: boolean;
   canUpgrade: boolean;
+  requestedById?: number;
 }

@@ -1,5 +1,6 @@
 import CachedImage from '@app/components/Common/CachedImage';
 import MiniQuotaDisplay from '@app/components/Layout/UserDropdown/MiniQuotaDisplay';
+import PointsBalance from '@app/components/Points/PointsBalance';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { unsubscribeToPushNotifications } from '@app/utils/pushSubscriptionHelpers';
@@ -93,7 +94,8 @@ const UserDropdown = () => {
 
   return (
     <Menu as="div" className="relative ml-3">
-      <div>
+      <div className="flex items-center gap-2">
+        <PointsBalance />
         <MenuButton
           className="flex max-w-xs items-center rounded-full text-sm ring-1 ring-gray-700 hover:ring-gray-500 focus:outline-none focus:ring-gray-500"
           data-testid="user-menu"

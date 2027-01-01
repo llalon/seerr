@@ -6,9 +6,11 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import ConfirmButton from '@app/components/Common/ConfirmButton';
+import PointsBalance from '@app/components/Points/PointsBalance';
 import RequestModal from '@app/components/RequestModal';
 import StatusBadge from '@app/components/StatusBadge';
 import useDeepLinks from '@app/hooks/useDeepLinks';
+import { revalidatePoints } from '@app/hooks/usePoints';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -212,6 +214,12 @@ const RequestItemError = ({
                             <span className="truncate text-sm group-hover:underline">
                               {requestData.requestedBy.displayName}
                             </span>
+                            {hasPermission(Permission.MANAGE_REQUESTS) && (
+                              <PointsBalance
+                                className="ml-1 shrink-0"
+                                userId={requestData.requestedBy.id}
+                              />
+                            )}
                           </Link>
                         ),
                       })}
@@ -354,6 +362,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
     setUpdatingType(type);
     try {
       await axios.post(`/api/v1/request/${request.id}/${type}`);
+      revalidatePoints();
       revalidate();
       revalidateList();
       mutate('/api/v1/request/count');
@@ -369,6 +378,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
 
   const deleteRequest = async () => {
     await axios.delete(`/api/v1/request/${request.id}`);
+    revalidatePoints();
 
     revalidateList();
     mutate('/api/v1/request/count');
@@ -628,6 +638,12 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                           <span className="truncate text-sm font-semibold group-hover:text-white group-hover:underline">
                             {requestData.requestedBy.displayName}
                           </span>
+                          {hasPermission(Permission.MANAGE_REQUESTS) && (
+                            <PointsBalance
+                              className="ml-1 shrink-0"
+                              userId={requestData.requestedBy.id}
+                            />
+                          )}
                         </Link>
                       ),
                     })}

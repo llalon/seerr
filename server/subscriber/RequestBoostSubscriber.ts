@@ -1,11 +1,13 @@
 import { RequestBoostStatus } from '@server/constants/media';
 import { RequestBoost } from '@server/entity/RequestBoost';
+import pointsService from '@server/lib/points';
 import { applyRequestBoost } from '@server/lib/requestBoostTags';
 import logger from '@server/logger';
 import type {
   EntitySubscriberInterface,
   InsertEvent,
   QueryRunner,
+  RemoveEvent,
   TransactionCommitEvent,
   TransactionRollbackEvent,
   TransactionStartEvent,
@@ -21,12 +23,46 @@ export class RequestBoostSubscriber implements EntitySubscriberInterface<Request
     return RequestBoost;
   }
 
-  public afterInsert(event: InsertEvent<RequestBoost>): void {
+  public async afterInsert(event: InsertEvent<RequestBoost>): Promise<void> {
+    await pointsService.chargeBoost(event.entity, event.manager);
     this.onApproval(event.entity, event.queryRunner);
   }
 
-  public afterUpdate(event: UpdateEvent<RequestBoost>): void {
+  public async beforeUpdate(event: UpdateEvent<RequestBoost>): Promise<void> {
+    const previous = event.databaseEntity;
+    if (
+      previous?.status === RequestBoostStatus.PENDING &&
+      (event.entity?.status === RequestBoostStatus.DECLINED ||
+        event.updatedColumns.some(
+          (column) => column.propertyName === 'pointsAttemptId'
+        ))
+    ) {
+      await pointsService.refundPendingBoost(
+        previous,
+        event.manager,
+        event.entity?.reviewedBy?.id
+      );
+    }
+  }
+
+  public async afterUpdate(event: UpdateEvent<RequestBoost>): Promise<void> {
+    if (
+      event.entity &&
+      event.updatedColumns.some(
+        (column) => column.propertyName === 'pointsAttemptId'
+      )
+    ) {
+      await pointsService.chargeBoost(
+        event.entity as RequestBoost,
+        event.manager
+      );
+    }
     this.onApproval(event.entity, event.queryRunner);
+  }
+
+  public async beforeRemove(event: RemoveEvent<RequestBoost>): Promise<void> {
+    const boost = event.databaseEntity ?? event.entity;
+    if (boost) await pointsService.refundPendingBoost(boost, event.manager);
   }
 
   public afterTransactionStart({ queryRunner }: TransactionStartEvent): void {

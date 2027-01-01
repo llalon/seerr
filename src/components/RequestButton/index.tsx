@@ -1,5 +1,6 @@
 import ButtonWithDropdown from '@app/components/Common/ButtonWithDropdown';
 import RequestModal from '@app/components/RequestModal';
+import { revalidatePoints } from '@app/hooks/usePoints';
 import useSettings from '@app/hooks/useSettings';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -101,6 +102,7 @@ const RequestButton = ({
     if (response) {
       onUpdate();
       mutate('/api/v1/request/count');
+      revalidatePoints();
     }
   };
 
@@ -120,6 +122,7 @@ const RequestButton = ({
 
     onUpdate();
     mutate('/api/v1/request/count');
+    revalidatePoints();
   };
 
   const buttons: ButtonOption[] = [];

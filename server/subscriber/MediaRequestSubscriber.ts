@@ -19,6 +19,7 @@ import { MediaRequest } from '@server/entity/MediaRequest';
 import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import notificationManager, { Notification } from '@server/lib/notifications';
+import pointsService from '@server/lib/points';
 import {
   isAnimeMedia,
   resolveService,
@@ -1111,6 +1112,25 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     }
   }
 
+  public async beforeUpdate(event: UpdateEvent<MediaRequest>): Promise<void> {
+    if (
+      event.databaseEntity?.status === MediaRequestStatus.PENDING &&
+      event.entity?.status === MediaRequestStatus.DECLINED
+    ) {
+      await pointsService.refundPendingRequest(
+        event.databaseEntity,
+        event.manager,
+        event.entity.modifiedBy?.id
+      );
+    }
+  }
+
+  public async beforeRemove(event: RemoveEvent<MediaRequest>): Promise<void> {
+    const request = event.databaseEntity ?? event.entity;
+    if (!request) return;
+    await pointsService.refundRemovedRequest(request, event.manager);
+  }
+
   public async afterUpdate(event: UpdateEvent<MediaRequest>): Promise<void> {
     if (!event.entity) {
       return;
@@ -1166,6 +1186,8 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     if (!event.entity) {
       return;
     }
+
+    await pointsService.chargeRequest(event.entity, event.manager);
 
     try {
       await this.sendToRadarr(event.entity as MediaRequest, event.manager);

@@ -1,6 +1,9 @@
 import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import Modal from '@app/components/Common/Modal';
+import PointsBalance from '@app/components/Points/PointsBalance';
+import PointsCost from '@app/components/Points/PointsCost';
+import { revalidatePoints } from '@app/hooks/usePoints';
 import useRequestBoosts from '@app/hooks/useRequestBoosts';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -129,6 +132,7 @@ const BoostButton = ({
         ],
         { revalidate: false }
       );
+      revalidatePoints();
       if (status !== undefined) onReview?.();
     } catch (error) {
       const response = axios.isAxiosError<{
@@ -246,11 +250,23 @@ const BoostButton = ({
                   { name: label(selectedOption.isSuperBoost) }
                 )}
               />
+              <PointsCost
+                replacingPending={
+                  boost?.status === RequestBoostStatus.PENDING &&
+                  selectedOption.isSuperBoost
+                }
+                type={
+                  selectedOption.isSuperBoost ? 'superBoostCost' : 'boostCost'
+                }
+              />
             </Modal>
           </Transition>
         )}
         {boost && reviewRequest && reviewStatuses.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {boost.requestedById && (
+              <PointsBalance userId={boost.requestedById} />
+            )}
             {reviewStatuses.map((reviewStatus) => (
               <Button
                 key={reviewStatus}

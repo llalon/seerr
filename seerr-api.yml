@@ -283,6 +283,67 @@ components:
         versionCheck:
           type: boolean
           example: false
+    PointsSettings:
+      type: object
+      required: [requestCost, boostCost, superBoostCost]
+      properties:
+        requestCost:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        boostCost:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        superBoostCost:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+    PointTransaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        amount:
+          type: integer
+        type:
+          type: string
+          enum: [grant, deduction, charge, refund]
+        sourceType:
+          type: string
+          nullable: true
+          enum: [request, boost, superBoost]
+        sourceId:
+          type: integer
+          nullable: true
+        refundOfId:
+          type: integer
+          nullable: true
+        createdBy:
+          type: integer
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    PointTransactions:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PointTransaction'
+        pageInfo:
+          $ref: '#/components/schemas/PageInfo'
+    PointsBalance:
+      type: object
+      properties:
+        balance:
+          type: integer
     NetworkSettings:
       type: object
       properties:
@@ -1289,6 +1350,9 @@ components:
           type: boolean
         canUpgrade:
           type: boolean
+        requestedById:
+          type: integer
+          description: Boost requester, visible to request managers.
     MediaRequest:
       type: object
       properties:
@@ -2268,6 +2332,33 @@ paths:
                   appDataPermissions:
                     type: boolean
                     example: true
+  /settings/points:
+    get:
+      summary: Get points settings
+      tags: [settings]
+      responses:
+        '200':
+          description: Points settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointsSettings'
+    post:
+      summary: Update points settings
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PointsSettings'
+      responses:
+        '200':
+          description: Updated points settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointsSettings'
   /settings/main:
     get:
       summary: Get main settings
@@ -4806,6 +4897,96 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/MediaRequest'
+  /user/{userId}/points/transactions:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      summary: Get points transaction history
+      tags: [users]
+      parameters:
+        - name: skip
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: take
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        '200':
+          description: Points transaction history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointTransactions'
+  /user/{userId}/points:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      summary: Get user points balance
+      tags: [users]
+      responses:
+        '200':
+          description: User balance
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PointsSettings'
+                  - $ref: '#/components/schemas/PointsBalance'
+  /user/{userId}/points/adjust:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      summary: Adjust user points balance
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount:
+                  type: integer
+                  minimum: -2147483647
+                  maximum: 2147483647
+                description:
+                  type: string
+                  maxLength: 500
+      responses:
+        '201':
+          description: Adjustment created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transaction:
+                    $ref: '#/components/schemas/PointTransaction'
+                  balance:
+                    type: integer
   /user/{userId}/quota:
     get:
       summary: Get quotas for a specific user
